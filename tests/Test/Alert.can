@@ -1,0 +1,153 @@
+module Test.Alert exposing (main)
+
+import Theme
+import Theme.Alert as Alert
+import Html
+import Html.Attributes
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Alert"
+        [ renderTests
+        , severityTests
+        , contentTests
+        , actionTests
+        , combinedTests
+        ]
+
+
+renderTests : Test
+renderTests =
+    describe "view"
+        [ test "renders with default theme" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Something happened." []
+            in
+            Expect.pass
+        , test "renders with dark theme" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultDarkTheme "Dark mode alert." []
+            in
+            Expect.pass
+        , test "renders with empty message" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "" []
+            in
+            Expect.pass
+        ]
+
+
+severityTests : Test
+severityTests =
+    describe "severity levels"
+        [ test "info severity" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Info message." [ Alert.info ]
+            in
+            Expect.pass
+        , test "success severity" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Success message." [ Alert.success ]
+            in
+            Expect.pass
+        , test "warning severity" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Warning message." [ Alert.warning ]
+            in
+            Expect.pass
+        , test "danger severity" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Error message." [ Alert.danger ]
+            in
+            Expect.pass
+        ]
+
+
+contentTests : Test
+contentTests =
+    describe "content modifiers"
+        [ test "with title" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Details here."
+                        [ Alert.title "Attention" ]
+            in
+            Expect.pass
+        , test "with icon" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Check this out."
+                        [ Alert.icon (Html.text "!") ]
+            in
+            Expect.pass
+        , test "with title and icon" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Body text."
+                        [ Alert.title "Notice"
+                        , Alert.icon (Html.text "i")
+                        ]
+            in
+            Expect.pass
+        ]
+
+
+actionTests : Test
+actionTests =
+    describe "actions"
+        [ test "closable without handler" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Dismissible."
+                        [ Alert.closable ]
+            in
+            Expect.pass
+        , test "closable with onClose handler" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Closable."
+                        [ Alert.onClose "dismissed" ]
+            in
+            Expect.pass
+        , test "with html attributes" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Custom attrs."
+                        [ Alert.htmlAttributes
+                            [ Html.Attributes.id "my-alert" ]
+                        ]
+            in
+            Expect.pass
+        ]
+
+
+combinedTests : Test
+combinedTests =
+    describe "combined attributes"
+        [ test "success with title, icon, and close" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Operation completed."
+                        [ Alert.success
+                        , Alert.title "Success"
+                        , Alert.icon (Html.text "v")
+                        , Alert.onClose "close-success"
+                        ]
+            in
+            Expect.pass
+        , test "danger with title and closable" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultDarkTheme "Something went wrong."
+                        [ Alert.danger
+                        , Alert.title "Error"
+                        , Alert.closable
+                        ]
+            in
+            Expect.pass
+        , test "warning with html attributes" <| \_ ->
+            let
+                _ = Alert.view Theme.defaultTheme "Watch out."
+                        [ Alert.warning
+                        , Alert.title "Warning"
+                        , Alert.htmlAttributes
+                            [ Html.Attributes.class "my-alert" ]
+                        ]
+            in
+            Expect.pass
+        ]

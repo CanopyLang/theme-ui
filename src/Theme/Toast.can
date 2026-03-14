@@ -1,0 +1,560 @@
+module Theme.Toast exposing
+    ( Attribute, view, viewContainer
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , solid, outline, ghost, subtle
+    , closable, icon
+    , top, topRight, topLeft, bottom, bottomRight, bottomLeft
+    , htmlAttributes
+    )
+
+{-| Themed toast notification component. Renders a dismissible notification
+banner and a container for positioning toasts within a viewport region.
+
+# View
+@docs Attribute, view, viewContainer
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Visual
+@docs solid, outline, ghost, subtle
+
+# Options
+@docs closable, icon
+
+# Position
+@docs top, topRight, topLeft, bottom, bottomRight, bottomLeft
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed toast. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type Position
+    = Top
+    | TopRight
+    | TopLeft
+    | Bottom
+    | BottomRight
+    | BottomLeft
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , visual : Recipe.Visual
+    , isClosable : Bool
+    , iconContent : Maybe (Html.Html msg)
+    , position : Position
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Neutral
+    , visual = Recipe.Solid
+    , isClosable = True
+    , iconContent = Nothing
+    , position = TopRight
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small toast. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small toast. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium toast. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large toast. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large toast. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. This is the default. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- VISUAL
+
+
+{-| Solid visual treatment with filled background. This is the default. -}
+solid : Attribute msg
+solid =
+    Attribute (\c -> { c | visual = Recipe.Solid })
+
+
+{-| Outline visual treatment with colored border. -}
+outline : Attribute msg
+outline =
+    Attribute (\c -> { c | visual = Recipe.Outline })
+
+
+{-| Ghost visual treatment with no background or border. -}
+ghost : Attribute msg
+ghost =
+    Attribute (\c -> { c | visual = Recipe.Ghost })
+
+
+{-| Subtle visual treatment with muted tinted background. -}
+subtle : Attribute msg
+subtle =
+    Attribute (\c -> { c | visual = Recipe.Subtle })
+
+
+-- OPTIONS
+
+
+{-| Whether the toast shows a close button. Enabled by default. -}
+closable : Bool -> Attribute msg
+closable value =
+    Attribute (\c -> { c | isClosable = value })
+
+
+{-| Add an icon element to the toast. -}
+icon : Html.Html msg -> Attribute msg
+icon iconHtml =
+    Attribute (\c -> { c | iconContent = Just iconHtml })
+
+
+-- POSITION
+
+
+{-| Position toasts at the top center. -}
+top : Attribute msg
+top =
+    Attribute (\c -> { c | position = Top })
+
+
+{-| Position toasts at the top right. This is the default. -}
+topRight : Attribute msg
+topRight =
+    Attribute (\c -> { c | position = TopRight })
+
+
+{-| Position toasts at the top left. -}
+topLeft : Attribute msg
+topLeft =
+    Attribute (\c -> { c | position = TopLeft })
+
+
+{-| Position toasts at the bottom center. -}
+bottom : Attribute msg
+bottom =
+    Attribute (\c -> { c | position = Bottom })
+
+
+{-| Position toasts at the bottom right. -}
+bottomRight : Attribute msg
+bottomRight =
+    Attribute (\c -> { c | position = BottomRight })
+
+
+{-| Position toasts at the bottom left. -}
+bottomLeft : Attribute msg
+bottomLeft =
+    Attribute (\c -> { c | position = BottomLeft })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the toast element. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a single themed toast notification.
+
+    Theme.Toast.view theme "File saved successfully"
+        [ Theme.Toast.success, Theme.Toast.closable True ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme message attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        bgColor =
+            colorForSchemeVisual theme config.colorScheme config.visual
+
+        textColor =
+            fgForSchemeVisual theme config.colorScheme config.visual
+
+        borderStyle =
+            borderForVisual theme config.colorScheme config.visual
+
+        iconElement =
+            case config.iconContent of
+                Just ic ->
+                    [ Html.span
+                        [ Attr.style "display" "inline-flex"
+                        , Attr.style "flex-shrink" "0"
+                        ]
+                        [ ic ]
+                    ]
+
+                Nothing ->
+                    []
+
+        closeButton =
+            if config.isClosable then
+                [ Html.button
+                    [ Attr.style "background" "none"
+                    , Attr.style "border" "none"
+                    , Attr.style "color" "inherit"
+                    , Attr.style "cursor" "pointer"
+                    , Attr.style "padding" "0"
+                    , Attr.style "margin-left" "auto"
+                    , Attr.style "font-size" "1.25em"
+                    , Attr.style "line-height" "1"
+                    , Attr.style "opacity" "0.7"
+                    , Attr.attribute "aria-label" "Close notification"
+                    ]
+                    [ Html.text "\u{00D7}" ]
+                ]
+            else
+                []
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "align-items" "center"
+         , Attr.style "gap" theme.spacing.sm
+         , Attr.style "padding" padding
+         , Attr.style "font-size" fontSize
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "line-height" theme.typography.lineHeightNormal
+         , Attr.style "border-radius" borderRadius
+         , Attr.style "background-color" bgColor
+         , Attr.style "color" textColor
+         , Attr.style "border" borderStyle
+         , Attr.style "box-shadow" theme.shadows.lg
+         , Attr.style "min-width" "200px"
+         , Attr.style "max-width" "400px"
+         , Attr.style "transition" theme.transitions.normal
+         , Attr.attribute "role" "alert"
+         , Attr.attribute "aria-live" "polite"
+         ]
+            ++ config.htmlAttrs
+        )
+        (iconElement ++ [ Html.span [] [ Html.text message ] ] ++ closeButton)
+
+
+{-| Render a positioned container for toast notifications. Wrap individual
+toasts inside this container to place them in a fixed viewport region.
+
+    Theme.Toast.viewContainer theme
+        [ Theme.Toast.view theme "Saved" [ Toast.success ] ]
+        [ Theme.Toast.topRight ]
+-}
+viewContainer : Theme -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
+viewContainer theme children attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        positionStyles =
+            positionToStyles config.position theme
+    in
+    Html.div
+        ([ Attr.style "position" "fixed"
+         , Attr.style "z-index" "9999"
+         , Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "gap" theme.spacing.sm
+         , Attr.style "pointer-events" "none"
+         ]
+            ++ positionStyles
+        )
+        (List.map
+            (\child ->
+                Html.div
+                    [ Attr.style "pointer-events" "auto" ]
+                    [ child ]
+            )
+            children
+        )
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.25rem 0.5rem"
+
+        Recipe.Sm ->
+            "0.375rem 0.75rem"
+
+        Recipe.Md ->
+            "0.75rem 1rem"
+
+        Recipe.Lg ->
+            "1rem 1.25rem"
+
+        Recipe.Xl ->
+            "1.25rem 1.5rem"
+
+
+positionToStyles : Position -> Theme -> List (Html.Attribute msg)
+positionToStyles pos theme =
+    case pos of
+        Top ->
+            [ Attr.style "top" theme.spacing.lg
+            , Attr.style "left" "50%"
+            , Attr.style "transform" "translateX(-50%)"
+            , Attr.style "align-items" "center"
+            ]
+
+        TopRight ->
+            [ Attr.style "top" theme.spacing.lg
+            , Attr.style "right" theme.spacing.lg
+            , Attr.style "align-items" "flex-end"
+            ]
+
+        TopLeft ->
+            [ Attr.style "top" theme.spacing.lg
+            , Attr.style "left" theme.spacing.lg
+            , Attr.style "align-items" "flex-start"
+            ]
+
+        Bottom ->
+            [ Attr.style "bottom" theme.spacing.lg
+            , Attr.style "left" "50%"
+            , Attr.style "transform" "translateX(-50%)"
+            , Attr.style "align-items" "center"
+            ]
+
+        BottomRight ->
+            [ Attr.style "bottom" theme.spacing.lg
+            , Attr.style "right" theme.spacing.lg
+            , Attr.style "align-items" "flex-end"
+            ]
+
+        BottomLeft ->
+            [ Attr.style "bottom" theme.spacing.lg
+            , Attr.style "left" theme.spacing.lg
+            , Attr.style "align-items" "flex-start"
+            ]
+
+
+colorForSchemeVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+colorForSchemeVisual theme scheme visual =
+    case visual of
+        Recipe.Solid ->
+            schemeColor theme scheme
+
+        Recipe.Outline ->
+            theme.colors.bg
+
+        Recipe.Ghost ->
+            "transparent"
+
+        Recipe.Subtle ->
+            schemeSubtleBg theme scheme
+
+
+fgForSchemeVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+fgForSchemeVisual theme scheme visual =
+    case visual of
+        Recipe.Solid ->
+            schemeFgColor theme scheme
+
+        Recipe.Outline ->
+            schemeColor theme scheme
+
+        Recipe.Ghost ->
+            schemeColor theme scheme
+
+        Recipe.Subtle ->
+            schemeColor theme scheme
+
+
+borderForVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+borderForVisual theme scheme visual =
+    case visual of
+        Recipe.Outline ->
+            theme.borders.thin ++ " solid " ++ schemeColor theme scheme
+
+        Recipe.Subtle ->
+            theme.borders.thin ++ " solid " ++ schemeColor theme scheme ++ "33"
+
+        _ ->
+            "none"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primaryFg
+
+        Recipe.Secondary ->
+            theme.colors.secondaryFg
+
+        Recipe.Accent ->
+            theme.colors.accentFg
+
+        Recipe.Neutral ->
+            theme.colors.neutralFg
+
+        Recipe.Success ->
+            theme.colors.successFg
+
+        Recipe.Warning ->
+            theme.colors.warningFg
+
+        Recipe.Danger ->
+            theme.colors.dangerFg
+
+
+schemeSubtleBg : Theme -> Recipe.ColorScheme -> String
+schemeSubtleBg theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary ++ "1a"
+
+        Recipe.Secondary ->
+            theme.colors.secondary ++ "1a"
+
+        Recipe.Accent ->
+            theme.colors.accent ++ "1a"
+
+        Recipe.Neutral ->
+            theme.colors.bgMuted
+
+        Recipe.Success ->
+            theme.colors.success ++ "1a"
+
+        Recipe.Warning ->
+            theme.colors.warning ++ "1a"
+
+        Recipe.Danger ->
+            theme.colors.danger ++ "1a"

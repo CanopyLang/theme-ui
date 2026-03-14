@@ -1,0 +1,255 @@
+module Theme.AlertDialog exposing
+    ( Attribute
+    , view
+    , title, description, triggerLabel
+    , confirmLabel, cancelLabel, danger
+    )
+
+{-| Themed alert dialog wrapping `Ui.AlertDialog` with visual styling
+from the design system.
+
+Renders a modal alert requiring explicit Confirm or Cancel. The danger
+attribute switches the confirm button to the danger color scheme for
+destructive actions.
+
+# View
+@docs view
+
+# Attributes
+@docs Attribute, title, description, triggerLabel, confirmLabel, cancelLabel, danger
+-}
+
+import Html
+import Html.Attributes as Attr
+import Html.Events as Events
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.AlertDialog as AlertDialog
+
+
+-- CONFIG
+
+
+type alias Config =
+    { title : String
+    , description : Maybe String
+    , triggerLabel : String
+    , confirmLabel : String
+    , cancelLabel : String
+    , isDanger : Bool
+    }
+
+
+defaultConfig : Config
+defaultConfig =
+    { title = ""
+    , description = Nothing
+    , triggerLabel = "Open"
+    , confirmLabel = "Confirm"
+    , cancelLabel = "Cancel"
+    , isDanger = False
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed alert dialog. -}
+type Attribute msg
+    = Attribute (Config -> Config)
+
+
+{-| Set the alert dialog title. -}
+title : String -> Attribute msg
+title t =
+    Attribute (\c -> { c | title = t })
+
+
+{-| Set an optional description. -}
+description : String -> Attribute msg
+description d =
+    Attribute (\c -> { c | description = Just d })
+
+
+{-| Set the trigger button label. -}
+triggerLabel : String -> Attribute msg
+triggerLabel l =
+    Attribute (\c -> { c | triggerLabel = l })
+
+
+{-| Set the confirm button label. -}
+confirmLabel : String -> Attribute msg
+confirmLabel l =
+    Attribute (\c -> { c | confirmLabel = l })
+
+
+{-| Set the cancel button label. -}
+cancelLabel : String -> Attribute msg
+cancelLabel l =
+    Attribute (\c -> { c | cancelLabel = l })
+
+
+{-| Style the confirm button with danger colors for destructive
+actions. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | isDanger = True })
+
+
+-- VIEW
+
+
+{-| Render a themed alert dialog. -}
+view : Theme -> String -> (AlertDialog.Msg -> msg) -> List (Attribute msg) -> AlertDialog.State -> Html.Html msg
+view theme id toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            [ AlertDialog.simpleOnMsg toMsg
+            , AlertDialog.simpleTitle config.title
+            , AlertDialog.simpleTriggerLabel config.triggerLabel
+            , AlertDialog.simpleConfirmLabel config.confirmLabel
+            , AlertDialog.simpleCancelLabel config.cancelLabel
+            , AlertDialog.simpleRenderTrigger (themedTrigger theme config)
+            , AlertDialog.simpleRenderContent (themedContent theme config toMsg)
+            ]
+                ++ descriptionAttr config
+    in
+    AlertDialog.simple id simpleAttrs state
+
+
+descriptionAttr : Config -> List (AlertDialog.SimpleAttribute msg)
+descriptionAttr config =
+    case config.description of
+        Just d ->
+            [ AlertDialog.simpleDescription d ]
+
+        Nothing ->
+            []
+
+
+-- STYLES
+
+
+themedTrigger : Theme -> Config -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger theme config htmlAttrs =
+    let
+        styles =
+            [ Attr.style "padding" (theme.spacing.sm ++ " " ++ theme.spacing.md)
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" theme.typography.md
+            , Attr.style "font-weight" theme.typography.weightMedium
+            , Attr.style "color" theme.colors.primaryFg
+            , Attr.style "background-color" theme.colors.primary
+            , Attr.style "border" "none"
+            , Attr.style "border-radius" theme.radii.md
+            , Attr.style "cursor" "pointer"
+            , Attr.style "transition" theme.transitions.fast
+            ]
+    in
+    Html.button (htmlAttrs ++ styles) [ Html.text config.triggerLabel ]
+
+
+themedContent : Theme -> Config -> (AlertDialog.Msg -> msg) -> List (Html.Attribute msg) -> Html.Html msg
+themedContent theme config toMsg htmlAttrs =
+    let
+        overlayStyles =
+            [ Attr.style "position" "fixed"
+            , Attr.style "inset" "0"
+            , Attr.style "display" "flex"
+            , Attr.style "align-items" "center"
+            , Attr.style "justify-content" "center"
+            , Attr.style "background-color" "rgba(0, 0, 0, 0.5)"
+            , Attr.style "z-index" "50"
+            ]
+
+        dialogStyles =
+            [ Attr.style "background-color" theme.colors.bg
+            , Attr.style "border-radius" theme.radii.lg
+            , Attr.style "box-shadow" theme.shadows.xl
+            , Attr.style "padding" theme.spacing.xl
+            , Attr.style "max-width" "28rem"
+            , Attr.style "width" "100%"
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "color" theme.colors.fg
+            ]
+
+        titleHtml =
+            Html.h2
+                [ Attr.style "margin" "0"
+                , Attr.style "font-size" theme.typography.lg
+                , Attr.style "font-weight" theme.typography.weightSemibold
+                , Attr.style "margin-bottom" theme.spacing.sm
+                ]
+                [ Html.text config.title ]
+
+        descriptionHtml =
+            case config.description of
+                Just d ->
+                    Html.p
+                        [ Attr.style "margin" "0"
+                        , Attr.style "color" theme.colors.fgMuted
+                        , Attr.style "margin-bottom" theme.spacing.lg
+                        ]
+                        [ Html.text d ]
+
+                Nothing ->
+                    Html.text ""
+
+        confirmColor =
+            if config.isDanger then
+                theme.colors.danger
+            else
+                theme.colors.primary
+
+        confirmFgColor =
+            if config.isDanger then
+                theme.colors.dangerFg
+            else
+                theme.colors.primaryFg
+
+        buttonBase =
+            [ Attr.style "padding" (theme.spacing.sm ++ " " ++ theme.spacing.lg)
+            , Attr.style "border-radius" theme.radii.md
+            , Attr.style "font-family" "inherit"
+            , Attr.style "font-size" theme.typography.md
+            , Attr.style "font-weight" theme.typography.weightMedium
+            , Attr.style "cursor" "pointer"
+            , Attr.style "transition" theme.transitions.fast
+            ]
+
+        confirmBtn =
+            Html.button
+                ([ Events.onClick (toMsg AlertDialog.Confirm)
+                 , Attr.style "background-color" confirmColor
+                 , Attr.style "color" confirmFgColor
+                 , Attr.style "border" "none"
+                 ] ++ buttonBase)
+                [ Html.text config.confirmLabel ]
+
+        cancelBtn =
+            Html.button
+                ([ Events.onClick (toMsg AlertDialog.Cancel)
+                 , Attr.style "background-color" "transparent"
+                 , Attr.style "color" theme.colors.fg
+                 , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                 ] ++ buttonBase)
+                [ Html.text config.cancelLabel ]
+
+        actionsRow =
+            Html.div
+                [ Attr.style "display" "flex"
+                , Attr.style "gap" theme.spacing.md
+                , Attr.style "justify-content" "flex-end"
+                ]
+                [ cancelBtn, confirmBtn ]
+    in
+    Html.div (htmlAttrs ++ overlayStyles)
+        [ Html.div dialogStyles
+            [ titleHtml
+            , descriptionHtml
+            , actionsRow
+            ]
+        ]

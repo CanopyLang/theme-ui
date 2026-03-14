@@ -1,0 +1,375 @@
+module Theme.Collapsible exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , sm, md, lg
+    , disabled, children
+    , htmlAttributes
+    , init, update, isOpen, open, close, toggle
+    , State, Msg, OutMsg
+    )
+
+{-| Themed collapsible panel wrapping `Ui.Collapsible`. Renders a styled
+trigger button with a plus/minus indicator and an animated content region
+with correct ARIA attributes, `data-state`, and keyboard support.
+
+State management is delegated to `Ui.Collapsible`. This module re-exports
+`State`, `Msg`, `OutMsg`, `init`, `update`, `isOpen`, `open`, `close`,
+and `toggle` so that consumers only need to import `Theme.Collapsible`.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs sm, md, lg
+
+# Content and State
+@docs disabled, children
+
+# HTML
+@docs htmlAttributes
+
+# TEA (delegated to Ui.Collapsible)
+@docs State, Msg, OutMsg, init, update, isOpen, open, close, toggle
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Collapsible
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque collapsible state. See `Ui.Collapsible.State`. -}
+type alias State =
+    Ui.Collapsible.State
+
+
+{-| Collapsible messages. See `Ui.Collapsible.Msg`. -}
+type alias Msg =
+    Ui.Collapsible.Msg
+
+
+{-| Outgoing messages. See `Ui.Collapsible.OutMsg`. -}
+type alias OutMsg =
+    Ui.Collapsible.OutMsg
+
+
+{-| Initialize collapsible state.
+
+    Theme.Collapsible.init { open = False }
+-}
+init : { open : Bool } -> State
+init =
+    Ui.Collapsible.init
+
+
+{-| Process a collapsible message. Returns updated state and an optional
+`OutMsg` when the open state changes. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Collapsible.update
+
+
+{-| Query whether the collapsible content is currently visible. -}
+isOpen : State -> Bool
+isOpen =
+    Ui.Collapsible.isOpen
+
+
+{-| Programmatically open the collapsible content. -}
+open : State -> State
+open =
+    Ui.Collapsible.open
+
+
+{-| Programmatically close the collapsible content. -}
+close : State -> State
+close =
+    Ui.Collapsible.close
+
+
+{-| Flip the open state programmatically. -}
+toggle : State -> State
+toggle =
+    Ui.Collapsible.toggle
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed collapsible. -}
+type Attribute msg
+    = Attribute (CollapsibleConfig msg -> CollapsibleConfig msg)
+
+
+type alias CollapsibleConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , isDisabled : Bool
+    , childContent : List (Html.Html msg)
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : CollapsibleConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , isDisabled = False
+    , childContent = []
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> CollapsibleConfig msg -> CollapsibleConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Small collapsible size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium collapsible size. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large collapsible size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- STATE AND CONTENT
+
+
+{-| Mark the collapsible as disabled. The trigger will not respond to
+interaction. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Set the children elements displayed when the collapsible is open.
+
+    Theme.Collapsible.children [ Html.text "Details here" ]
+-}
+children : List (Html.Html msg) -> Attribute msg
+children content =
+    Attribute (\c -> { c | childContent = content })
+
+
+{-| Add raw HTML attributes to the collapsible container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed collapsible. The first argument is the theme, the
+second is the trigger label, the third is the message wrapper, the
+fourth is a list of attributes, and the fifth is the component state.
+
+    Theme.Collapsible.view theme "More options" CollapsibleMsg
+        [ Theme.Collapsible.children [ Html.text "Options here" ]
+        ]
+        model.collapsibleState
+-}
+view : Theme -> String -> (Ui.Collapsible.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view theme label toMsg attrs state =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        currentlyOpen =
+            Ui.Collapsible.isOpen state
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        chevron =
+            if currentlyOpen then
+                "\u{2212}"
+            else
+                "\u{002B}"
+    in
+    Ui.Collapsible.simple label
+        [ Ui.Collapsible.simpleTriggerLabel label
+        , Ui.Collapsible.simpleChildren config.childContent
+        , Ui.Collapsible.simpleOnMsg toMsg
+        , if config.isDisabled then
+            Ui.Collapsible.simpleDisabled
+          else
+            Ui.Collapsible.simpleHtmlAttributes []
+        , Ui.Collapsible.simpleRenderTrigger
+            (\openState triggerAttrs ->
+                Html.button
+                    (triggerAttrs
+                        ++ [ Attr.style "display" "flex"
+                           , Attr.style "align-items" "center"
+                           , Attr.style "justify-content" "space-between"
+                           , Attr.style "width" "100%"
+                           , Attr.style "padding" (paddingForSize config.size)
+                           , Attr.style "font-family" "inherit"
+                           , Attr.style "font-size" fontSize
+                           , Attr.style "font-weight" theme.typography.weightMedium
+                           , Attr.style "color" theme.colors.fg
+                           , Attr.style "background" "none"
+                           , Attr.style "border" "none"
+                           , Attr.style "cursor"
+                                (if config.isDisabled then
+                                    "not-allowed"
+                                 else
+                                    "pointer"
+                                )
+                           , Attr.style "opacity"
+                                (if config.isDisabled then
+                                    "0.5"
+                                 else
+                                    "1"
+                                )
+                           , Attr.style "text-align" "left"
+                           , Attr.style "transition" theme.transitions.fast
+                           ]
+                        ++ config.htmlAttrs
+                    )
+                    [ Html.text label
+                    , Html.span
+                        [ Attr.style "color" accentColor
+                        , Attr.style "font-size" "1.2em"
+                        , Attr.style "font-weight" theme.typography.weightBold
+                        , Attr.style "line-height" "1"
+                        ]
+                        [ Html.text chevron ]
+                    ]
+            )
+        , Ui.Collapsible.simpleRenderContent
+            (\contentAttrs contentChildren ->
+                Html.div
+                    (contentAttrs
+                        ++ [ Attr.style "padding" (paddingForSize config.size)
+                           , Attr.style "color" theme.colors.fg
+                           , Attr.style "border-top" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                           , Attr.style "overflow" "hidden"
+                           , Attr.style "font-size" fontSize
+                           , Attr.style "font-family" "inherit"
+                           , Attr.style "line-height" theme.typography.lineHeightNormal
+                           ]
+                    )
+                    contentChildren
+            )
+        ]
+        state
+
+
+-- HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.25rem 0.5rem"
+
+        Recipe.Sm ->
+            "0.375rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 1rem"
+
+        Recipe.Lg ->
+            "0.625rem 1.25rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.5rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

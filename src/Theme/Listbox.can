@@ -1,0 +1,296 @@
+module Theme.Listbox exposing
+    ( Attribute
+    , view
+    , option, selectionMode, orientation
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    )
+
+{-| Themed standalone listbox wrapping `Ui.Listbox` with visual styling
+from the design system.
+
+Renders an always-visible list of selectable options with themed
+highlighting and keyboard navigation.
+
+# View
+@docs view
+
+# Attributes
+@docs Attribute, option, selectionMode, orientation
+@docs xs, sm, md, lg, xl
+@docs primary, secondary, accent, neutral, success, warning, danger
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Listbox as Listbox
+
+
+-- CONFIG
+
+
+type alias Config value =
+    { options : List (Listbox.Option value)
+    , selectionMode : Listbox.SelectionMode
+    , orientation : Listbox.Orientation
+    , size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    }
+
+
+defaultConfig : Config value
+defaultConfig =
+    { options = []
+    , selectionMode = Listbox.SingleSelect
+    , orientation = Listbox.Vertical
+    , size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed listbox. -}
+type Attribute value msg
+    = Attribute (Config value -> Config value)
+
+
+{-| Add a selectable option. -}
+option : value -> String -> Attribute value msg
+option val label =
+    Attribute (\c -> { c | options = c.options ++ [ { value = val, label = label, disabled = False } ] })
+
+
+{-| Set the selection mode (single or multi). -}
+selectionMode : Listbox.SelectionMode -> Attribute value msg
+selectionMode mode =
+    Attribute (\c -> { c | selectionMode = mode })
+
+
+{-| Set the navigation orientation. -}
+orientation : Listbox.Orientation -> Attribute value msg
+orientation o =
+    Attribute (\c -> { c | orientation = o })
+
+
+{-| Extra-small size. -}
+xs : Attribute value msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small size. -}
+sm : Attribute value msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium size (default). -}
+md : Attribute value msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large size. -}
+lg : Attribute value msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large size. -}
+xl : Attribute value msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+{-| Primary color scheme (default). -}
+primary : Attribute value msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Secondary color scheme. -}
+secondary : Attribute value msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Accent color scheme. -}
+accent : Attribute value msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Neutral color scheme. -}
+neutral : Attribute value msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Success color scheme. -}
+success : Attribute value msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Warning color scheme. -}
+warning : Attribute value msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Danger color scheme. -}
+danger : Attribute value msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- VIEW
+
+
+{-| Render a themed listbox. Takes a theme, unique id, accessible
+label, message wrapper, configuration attributes, and component
+state. -}
+view : Theme -> String -> String -> (Listbox.Msg -> msg) -> List (Attribute value msg) -> Listbox.State -> Html.Html msg
+view theme id label toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            List.map (\opt -> Listbox.simpleOption opt.value opt.label) config.options
+                ++ [ Listbox.simpleOnMsg toMsg
+                   , Listbox.simpleSelectionMode config.selectionMode
+                   , Listbox.simpleOrientation config.orientation
+                   , Listbox.simpleRenderListbox (themedListbox theme config)
+                   , Listbox.simpleRenderOption (themedOption theme config)
+                   ]
+    in
+    Listbox.simple id label simpleAttrs state
+
+
+-- STYLES
+
+
+themedListbox : Theme -> Config value -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedListbox theme config htmlAttrs children =
+    let
+        styles =
+            [ Attr.style "background-color" theme.colors.bg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "border-radius" (radiusForSize config.size)
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" (fontForSize theme config.size)
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "max-height" "16rem"
+            , Attr.style "overflow-y" "auto"
+            , Attr.style "outline" "none"
+            , Attr.style "padding" theme.spacing.xs
+            ]
+    in
+    Html.div (htmlAttrs ++ styles) children
+
+
+themedOption : Theme -> Config value -> Listbox.Option value -> { isSelected : Bool, isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedOption theme config opt status htmlAttrs =
+    let
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        accentFg =
+            schemeFgColor theme config.colorScheme
+
+        bgColor =
+            if status.isActive then
+                accentColor
+            else if status.isSelected then
+                theme.colors.bgSubtle
+            else
+                "transparent"
+
+        fgColor =
+            if status.isActive then
+                accentFg
+            else
+                theme.colors.fg
+
+        styles =
+            [ Attr.style "padding" (paddingForSize config.size)
+            , Attr.style "background-color" bgColor
+            , Attr.style "color" fgColor
+            , Attr.style "cursor" "pointer"
+            , Attr.style "transition" theme.transitions.fast
+            , Attr.style "border-radius" theme.radii.sm
+            , Attr.style "display" "flex"
+            , Attr.style "align-items" "center"
+            , Attr.style "gap" theme.spacing.sm
+            ]
+
+        disabledStyles =
+            if opt.disabled then
+                [ Attr.style "opacity" "0.5", Attr.style "cursor" "not-allowed" ]
+            else
+                []
+
+        checkmark =
+            if status.isSelected then
+                Html.span [ Attr.style "min-width" "1em" ] [ Html.text "\u{2713}" ]
+            else
+                Html.span [ Attr.style "min-width" "1em" ] [ Html.text "" ]
+    in
+    Html.div (htmlAttrs ++ styles ++ disabledStyles) [ checkmark, Html.text opt.label ]
+
+
+-- HELPERS
+
+
+fontForSize : Theme -> Recipe.Size -> String
+fontForSize theme size =
+    case size of
+        Recipe.Xs -> theme.typography.xs
+        Recipe.Sm -> theme.typography.sm
+        Recipe.Md -> theme.typography.md
+        Recipe.Lg -> theme.typography.lg
+        Recipe.Xl -> theme.typography.xl
+
+
+radiusForSize : Recipe.Size -> String
+radiusForSize size =
+    Recipe.sizeToRadius size
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs -> "0.125rem 0.375rem"
+        Recipe.Sm -> "0.25rem 0.625rem"
+        Recipe.Md -> "0.5rem 1rem"
+        Recipe.Lg -> "0.625rem 1.25rem"
+        Recipe.Xl -> "0.75rem 1.5rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primary
+        Recipe.Secondary -> theme.colors.secondary
+        Recipe.Accent -> theme.colors.accent
+        Recipe.Neutral -> theme.colors.neutral
+        Recipe.Success -> theme.colors.success
+        Recipe.Warning -> theme.colors.warning
+        Recipe.Danger -> theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primaryFg
+        Recipe.Secondary -> theme.colors.secondaryFg
+        Recipe.Accent -> theme.colors.accentFg
+        Recipe.Neutral -> theme.colors.neutralFg
+        Recipe.Success -> theme.colors.successFg
+        Recipe.Warning -> theme.colors.warningFg
+        Recipe.Danger -> theme.colors.dangerFg

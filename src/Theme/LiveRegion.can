@@ -1,0 +1,114 @@
+module Theme.LiveRegion exposing
+    ( Attribute, view
+    , assertive
+    , htmlAttributes
+    )
+
+{-| Themed live region component for announcing dynamic content changes
+to screen readers. Renders a visually hidden `div` with the appropriate
+`aria-live` politeness setting.
+
+The content is visually hidden but remains in the accessibility tree so
+that assistive technology can announce changes as they occur.
+
+# View
+@docs Attribute, view
+
+# Politeness
+@docs assertive
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed live region. -}
+type Attribute msg
+    = Attribute (LiveRegionConfig msg -> LiveRegionConfig msg)
+
+
+type alias LiveRegionConfig msg =
+    { isAssertive : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : LiveRegionConfig msg
+defaultConfig =
+    { isAssertive = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> LiveRegionConfig msg -> LiveRegionConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- POLITENESS
+
+
+{-| Use assertive politeness so the announcement interrupts the current
+speech. The default is polite, which waits until the current speech
+finishes. -}
+assertive : Attribute msg
+assertive =
+    Attribute (\c -> { c | isAssertive = True })
+
+
+{-| Add raw HTML attributes to the live region container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed live region. The first argument is the theme, the
+second is the message to announce, and the third is a list of
+attributes.
+
+The message is rendered inside a visually hidden element with
+`aria-live` set to either "polite" (default) or "assertive".
+
+    Theme.LiveRegion.view theme "3 items added to cart" []
+    Theme.LiveRegion.view theme "Error: connection lost"
+        [ Theme.LiveRegion.assertive ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme message attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        politeness =
+            if config.isAssertive then
+                "assertive"
+            else
+                "polite"
+    in
+    Html.div
+        ([ Attr.attribute "aria-live" politeness
+         , Attr.attribute "aria-atomic" "true"
+         , Attr.attribute "role" "status"
+         , Attr.style "position" "absolute"
+         , Attr.style "width" "1px"
+         , Attr.style "height" "1px"
+         , Attr.style "padding" "0"
+         , Attr.style "margin" "-1px"
+         , Attr.style "overflow" "hidden"
+         , Attr.style "clip" "rect(0, 0, 0, 0)"
+         , Attr.style "white-space" "nowrap"
+         , Attr.style "border-width" "0"
+         ]
+            ++ config.htmlAttrs
+        )
+        [ Html.text message ]

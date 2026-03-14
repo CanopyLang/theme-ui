@@ -1,0 +1,367 @@
+module Theme.Toggle exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , sm, md, lg
+    , disabled
+    , htmlAttributes
+    , init, update, isPressed, toggle
+    , State, Msg, OutMsg
+    )
+
+{-| Themed toggle button wrapping `Ui.Toggle`. Renders a styled pressed/
+unpressed button with correct ARIA attributes and keyboard support.
+
+State management is delegated to `Ui.Toggle`. This module re-exports
+`State`, `Msg`, `OutMsg`, `init`, `update`, `isPressed`, and `toggle`
+so that consumers only need to import `Theme.Toggle`.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs sm, md, lg
+
+# State Modifiers
+@docs disabled
+
+# HTML
+@docs htmlAttributes
+
+# TEA (delegated to Ui.Toggle)
+@docs State, Msg, OutMsg, init, update, isPressed, toggle
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Toggle
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque toggle state. See `Ui.Toggle.State`. -}
+type alias State =
+    Ui.Toggle.State
+
+
+{-| Toggle messages. See `Ui.Toggle.Msg`. -}
+type alias Msg =
+    Ui.Toggle.Msg
+
+
+{-| Outgoing messages. See `Ui.Toggle.OutMsg`. -}
+type alias OutMsg =
+    Ui.Toggle.OutMsg
+
+
+{-| Initialize toggle state.
+
+    Theme.Toggle.init { pressed = False }
+-}
+init : { pressed : Bool } -> State
+init =
+    Ui.Toggle.init
+
+
+{-| Process a toggle message. Returns updated state and an optional
+`OutMsg` when the pressed state changes. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Toggle.update
+
+
+{-| Query whether the toggle is currently pressed. -}
+isPressed : State -> Bool
+isPressed =
+    Ui.Toggle.isPressed
+
+
+{-| Flip the pressed state programmatically. -}
+toggle : State -> State
+toggle =
+    Ui.Toggle.toggle
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed toggle. -}
+type Attribute msg
+    = Attribute (ToggleConfig msg -> ToggleConfig msg)
+
+
+type alias ToggleConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , isDisabled : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : ToggleConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , isDisabled = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> ToggleConfig msg -> ToggleConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Small toggle size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium toggle size. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large toggle size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- STATE
+
+
+{-| Mark the toggle as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Add raw HTML attributes to the toggle button. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed toggle button. The first argument is the theme, the
+second is the button label, the third is the message wrapper, the
+fourth is a list of attributes, and the fifth is the component state.
+
+    Theme.Toggle.view theme "Bold" ToggleMsg
+        [ Theme.Toggle.sm ]
+        model.boldToggle
+-}
+view : Theme -> String -> (Ui.Toggle.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view theme label toMsg attrs state =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        pressed =
+            Ui.Toggle.isPressed state
+
+        styles =
+            toggleStyles theme config pressed
+    in
+    Ui.Toggle.simple label
+        [ Ui.Toggle.simpleLabel label
+        , Ui.Toggle.simpleOnMsg toMsg
+        , if config.isDisabled then
+            Ui.Toggle.simpleDisabled
+          else
+            Ui.Toggle.simpleHtmlAttributes []
+        , Ui.Toggle.simpleRenderButton
+            (\pressedState ariaAttrs ->
+                Html.button
+                    (ariaAttrs ++ styles ++ config.htmlAttrs)
+                    [ Html.text label ]
+            )
+        ]
+        state
+
+
+-- STYLING
+
+
+toggleStyles : Theme -> ToggleConfig msg -> Bool -> List (Html.Attribute msg)
+toggleStyles theme config pressed =
+    let
+        schemeCol =
+            schemeColor theme config.colorScheme
+
+        bgColor =
+            if pressed then
+                schemeCol
+            else
+                theme.colors.bgMuted
+
+        textColor =
+            if pressed then
+                schemeFgColor theme config.colorScheme
+            else
+                theme.colors.fg
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+    in
+    [ Attr.style "background-color" bgColor
+    , Attr.style "color" textColor
+    , Attr.style "padding" padding
+    , Attr.style "font-size" fontSize
+    , Attr.style "border-radius" borderRadius
+    , Attr.style "border" "none"
+    , Attr.style "cursor"
+        (if config.isDisabled then
+            "not-allowed"
+         else
+            "pointer"
+        )
+    , Attr.style "opacity"
+        (if config.isDisabled then
+            "0.5"
+         else
+            "1"
+        )
+    , Attr.style "display" "inline-flex"
+    , Attr.style "align-items" "center"
+    , Attr.style "justify-content" "center"
+    , Attr.style "font-family" "inherit"
+    , Attr.style "font-weight" theme.typography.weightMedium
+    , Attr.style "transition" theme.transitions.normal
+    ]
+
+
+-- HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.125rem 0.375rem"
+
+        Recipe.Sm ->
+            "0.25rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 1rem"
+
+        Recipe.Lg ->
+            "0.625rem 1.25rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.5rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primaryFg
+
+        Recipe.Secondary ->
+            theme.colors.secondaryFg
+
+        Recipe.Accent ->
+            theme.colors.accentFg
+
+        Recipe.Neutral ->
+            theme.colors.neutralFg
+
+        Recipe.Success ->
+            theme.colors.successFg
+
+        Recipe.Warning ->
+            theme.colors.warningFg
+
+        Recipe.Danger ->
+            theme.colors.dangerFg

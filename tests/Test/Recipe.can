@@ -1,0 +1,116 @@
+module Test.Recipe exposing (main)
+
+import Theme
+import Theme.Recipe as Recipe
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Recipe"
+        [ sizeClassTests
+        , visualClassTests
+        , colorSchemeClassTests
+        , sizeToSpacingTests
+        , sizeToFontTests
+        , sizeToRadiusTests
+        ]
+
+
+sizeClassTests : Test
+sizeClassTests =
+    describe "sizeClass"
+        [ test "Xs produces size-xs" <| \_ ->
+            Expect.equal (Recipe.sizeClass Recipe.Xs) "size-xs"
+        , test "Sm produces size-sm" <| \_ ->
+            Expect.equal (Recipe.sizeClass Recipe.Sm) "size-sm"
+        , test "Md produces size-md" <| \_ ->
+            Expect.equal (Recipe.sizeClass Recipe.Md) "size-md"
+        , test "Lg produces size-lg" <| \_ ->
+            Expect.equal (Recipe.sizeClass Recipe.Lg) "size-lg"
+        , test "Xl produces size-xl" <| \_ ->
+            Expect.equal (Recipe.sizeClass Recipe.Xl) "size-xl"
+        ]
+
+
+visualClassTests : Test
+visualClassTests =
+    describe "visualClass"
+        [ test "Solid produces visual-solid" <| \_ ->
+            Expect.equal (Recipe.visualClass Recipe.Solid) "visual-solid"
+        , test "Outline produces visual-outline" <| \_ ->
+            Expect.equal (Recipe.visualClass Recipe.Outline) "visual-outline"
+        , test "Ghost produces visual-ghost" <| \_ ->
+            Expect.equal (Recipe.visualClass Recipe.Ghost) "visual-ghost"
+        , test "Subtle produces visual-subtle" <| \_ ->
+            Expect.equal (Recipe.visualClass Recipe.Subtle) "visual-subtle"
+        ]
+
+
+colorSchemeClassTests : Test
+colorSchemeClassTests =
+    describe "colorSchemeClass"
+        [ test "Primary produces color-primary" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Primary) "color-primary"
+        , test "Secondary produces color-secondary" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Secondary) "color-secondary"
+        , test "Accent produces color-accent" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Accent) "color-accent"
+        , test "Neutral produces color-neutral" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Neutral) "color-neutral"
+        , test "Success produces color-success" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Success) "color-success"
+        , test "Warning produces color-warning" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Warning) "color-warning"
+        , test "Danger produces color-danger" <| \_ ->
+            Expect.equal (Recipe.colorSchemeClass Recipe.Danger) "color-danger"
+        ]
+
+
+sizeToSpacingTests : Test
+sizeToSpacingTests =
+    describe "sizeToSpacing"
+        [ test "Xs maps to spacing-xs var" <| \_ ->
+            Expect.equal (Recipe.sizeToSpacing Recipe.Xs) (Theme.cssVar "spacing-xs")
+        , test "Sm maps to spacing-sm var" <| \_ ->
+            Expect.equal (Recipe.sizeToSpacing Recipe.Sm) (Theme.cssVar "spacing-sm")
+        , test "Md maps to spacing-md var" <| \_ ->
+            Expect.equal (Recipe.sizeToSpacing Recipe.Md) (Theme.cssVar "spacing-md")
+        , test "Lg maps to spacing-lg var" <| \_ ->
+            Expect.equal (Recipe.sizeToSpacing Recipe.Lg) (Theme.cssVar "spacing-lg")
+        , test "Xl maps to spacing-xl var" <| \_ ->
+            Expect.equal (Recipe.sizeToSpacing Recipe.Xl) (Theme.cssVar "spacing-xl")
+        ]
+
+
+sizeToFontTests : Test
+sizeToFontTests =
+    describe "sizeToFont"
+        [ test "Xs maps to font-xs var" <| \_ ->
+            Expect.equal (Recipe.sizeToFont Recipe.Xs) (Theme.cssVar "font-xs")
+        , test "Sm maps to font-sm var" <| \_ ->
+            Expect.equal (Recipe.sizeToFont Recipe.Sm) (Theme.cssVar "font-sm")
+        , test "Md maps to font-md var" <| \_ ->
+            Expect.equal (Recipe.sizeToFont Recipe.Md) (Theme.cssVar "font-md")
+        , test "Lg maps to font-lg var" <| \_ ->
+            Expect.equal (Recipe.sizeToFont Recipe.Lg) (Theme.cssVar "font-lg")
+        , test "Xl maps to font-xl var" <| \_ ->
+            Expect.equal (Recipe.sizeToFont Recipe.Xl) (Theme.cssVar "font-xl")
+        ]
+
+
+sizeToRadiusTests : Test
+sizeToRadiusTests =
+    describe "sizeToRadius"
+        [ test "Xs maps to radius-sm var" <| \_ ->
+            Expect.equal (Recipe.sizeToRadius Recipe.Xs) (Theme.cssVar "radius-sm")
+        , test "Sm maps to radius-sm var" <| \_ ->
+            Expect.equal (Recipe.sizeToRadius Recipe.Sm) (Theme.cssVar "radius-sm")
+        , test "Md maps to radius-md var" <| \_ ->
+            Expect.equal (Recipe.sizeToRadius Recipe.Md) (Theme.cssVar "radius-md")
+        , test "Lg maps to radius-lg var" <| \_ ->
+            Expect.equal (Recipe.sizeToRadius Recipe.Lg) (Theme.cssVar "radius-lg")
+        , test "Xl maps to radius-xl var" <| \_ ->
+            Expect.equal (Recipe.sizeToRadius Recipe.Xl) (Theme.cssVar "radius-xl")
+        ]

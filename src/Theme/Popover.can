@@ -1,0 +1,199 @@
+module Theme.Popover exposing
+    ( Attribute, view
+    , triggerLabel, content, placement
+    , sm, md, lg
+    )
+
+{-| Themed popover wrapping `Ui.Popover` with visual styling from the
+design system.
+
+Renders a click-triggered floating panel with themed colors, shadows,
+and border radius. Supports configurable placement relative to the
+trigger.
+
+# View
+@docs Attribute, view
+
+# Attributes
+@docs triggerLabel, content, placement, sm, md, lg
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Popover as Popover
+
+
+-- CONFIG
+
+
+type alias Config msg =
+    { triggerLabel : String
+    , content : Maybe (Html.Html msg)
+    , placement : Popover.Placement
+    , size : Recipe.Size
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { triggerLabel = "Open"
+    , content = Nothing
+    , placement = Popover.Bottom
+    , size = Recipe.Md
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed popover. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+{-| Set the trigger button label text. -}
+triggerLabel : String -> Attribute msg
+triggerLabel l =
+    Attribute (\c -> { c | triggerLabel = l })
+
+
+{-| Set the popover body content. -}
+content : Html.Html msg -> Attribute msg
+content html =
+    Attribute (\c -> { c | content = Just html })
+
+
+{-| Set the popover placement relative to the trigger. -}
+placement : Popover.Placement -> Attribute msg
+placement p =
+    Attribute (\c -> { c | placement = p })
+
+
+{-| Small size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium size (default). -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- VIEW
+
+
+{-| Render a themed popover. Takes a theme, unique id, message wrapper,
+configuration attributes, and component state.
+
+    Theme.Popover.view theme "info-popover" PopoverMsg
+        [ Theme.Popover.triggerLabel "More info"
+        , Theme.Popover.content (Html.text "Extra details here.")
+        , Theme.Popover.placement Ui.Popover.BottomStart
+        ]
+        model.popoverState
+-}
+view : Theme -> String -> (Popover.Msg -> msg) -> List (Attribute msg) -> Popover.State -> Html.Html msg
+view theme id toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            [ Popover.simpleOnMsg toMsg
+            , Popover.simpleTriggerLabel config.triggerLabel
+            , Popover.simplePlacement config.placement
+            , Popover.simpleRenderTrigger (themedTrigger theme config)
+            , Popover.simpleRenderContent (themedContent theme config)
+            ]
+                ++ contentAttr config
+    in
+    Popover.simple id simpleAttrs state
+
+
+contentAttr : Config msg -> List (Popover.SimpleAttribute msg)
+contentAttr config =
+    case config.content of
+        Just c ->
+            [ Popover.simpleContent c ]
+
+        Nothing ->
+            []
+
+
+-- STYLES
+
+
+themedTrigger : Theme -> Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger theme config htmlAttrs =
+    let
+        styles =
+            [ Attr.style "padding" (paddingForSize theme config.size)
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" (fontForSize theme config.size)
+            , Attr.style "font-weight" theme.typography.weightMedium
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "background-color" theme.colors.bg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "border-radius" theme.radii.md
+            , Attr.style "cursor" "pointer"
+            , Attr.style "transition" theme.transitions.fast
+            ]
+    in
+    Html.button (htmlAttrs ++ styles) [ Html.text config.triggerLabel ]
+
+
+themedContent : Theme -> Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedContent theme config htmlAttrs =
+    let
+        styles =
+            [ Attr.style "background-color" theme.colors.bg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "border-radius" theme.radii.md
+            , Attr.style "box-shadow" theme.shadows.md
+            , Attr.style "padding" theme.spacing.md
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" (fontForSize theme config.size)
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "max-width" "20rem"
+            , Attr.style "z-index" "40"
+            ]
+
+        bodyHtml =
+            case config.content of
+                Just c ->
+                    c
+
+                Nothing ->
+                    Html.text ""
+    in
+    Html.div (htmlAttrs ++ styles) [ bodyHtml ]
+
+
+fontForSize : Theme -> Recipe.Size -> String
+fontForSize theme size =
+    case size of
+        Recipe.Xs -> theme.typography.xs
+        Recipe.Sm -> theme.typography.sm
+        Recipe.Md -> theme.typography.md
+        Recipe.Lg -> theme.typography.lg
+        Recipe.Xl -> theme.typography.xl
+
+
+paddingForSize : Theme -> Recipe.Size -> String
+paddingForSize theme size =
+    case size of
+        Recipe.Xs -> theme.spacing.xs ++ " " ++ theme.spacing.sm
+        Recipe.Sm -> theme.spacing.sm ++ " " ++ theme.spacing.md
+        Recipe.Md -> theme.spacing.md ++ " " ++ theme.spacing.lg
+        Recipe.Lg -> theme.spacing.lg ++ " " ++ theme.spacing.xl
+        Recipe.Xl -> theme.spacing.xl ++ " " ++ theme.spacing.xxl

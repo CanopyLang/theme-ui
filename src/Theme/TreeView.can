@@ -1,0 +1,152 @@
+module Theme.TreeView exposing
+    ( Attribute
+    , view
+    , node
+    )
+
+{-| Themed tree view wrapping `Ui.TreeView` with visual styling from
+the design system.
+
+Renders a recursive tree of expandable/selectable nodes with themed
+indentation, selection highlighting, and expand/collapse indicators.
+
+# View
+@docs view
+
+# Attributes
+@docs Attribute, node
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.TreeView as TreeView
+
+
+-- CONFIG
+
+
+type alias Config =
+    { nodes : List TreeView.TreeNode
+    }
+
+
+defaultConfig : Config
+defaultConfig =
+    { nodes = []
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed tree view. -}
+type Attribute msg
+    = Attribute (Config -> Config)
+
+
+{-| Add a tree node. -}
+node : TreeView.TreeNode -> Attribute msg
+node n =
+    Attribute (\c -> { c | nodes = c.nodes ++ [ n ] })
+
+
+-- VIEW
+
+
+{-| Render a themed tree view. -}
+view : Theme -> String -> (TreeView.Msg -> msg) -> List (Attribute msg) -> TreeView.State -> Html.Html msg
+view theme id toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            List.map TreeView.simpleNode config.nodes
+                ++ [ TreeView.simpleOnMsg toMsg
+                   , TreeView.simpleRenderTree (themedTree theme)
+                   , TreeView.simpleRenderNode (themedNode theme)
+                   ]
+    in
+    TreeView.simple id simpleAttrs state
+
+
+-- STYLES
+
+
+themedTree : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedTree theme htmlAttrs children =
+    let
+        styles =
+            [ Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" theme.typography.md
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "outline" "none"
+            ]
+    in
+    Html.div (htmlAttrs ++ styles) children
+
+
+themedNode : Theme -> TreeView.TreeNode -> { isExpanded : Bool, isSelected : Bool, level : Int } -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedNode theme (TreeView.TreeNode rec) status htmlAttrs children =
+    let
+        indent =
+            String.fromInt ((status.level - 1) * 16) ++ "px"
+
+        hasChildren =
+            not (List.isEmpty rec.children)
+
+        expandIndicator =
+            if hasChildren then
+                if status.isExpanded then
+                    Html.span [ Attr.style "margin-right" theme.spacing.xs ] [ Html.text "\u{25BC}" ]
+                else
+                    Html.span [ Attr.style "margin-right" theme.spacing.xs ] [ Html.text "\u{25B6}" ]
+            else
+                Html.span [ Attr.style "margin-right" theme.spacing.xs, Attr.style "visibility" "hidden" ] [ Html.text "\u{25B6}" ]
+
+        bgColor =
+            if status.isSelected then
+                theme.colors.primary
+            else
+                "transparent"
+
+        fgColor =
+            if status.isSelected then
+                theme.colors.primaryFg
+            else
+                theme.colors.fg
+
+        focusStyles =
+            [ Attr.style "outline" "none" ]
+
+        styles =
+            [ Attr.style "padding-left" indent
+            , Attr.style "cursor" "pointer"
+            , Attr.style "user-select" "none"
+            ]
+
+        labelStyles =
+            [ Attr.style "display" "flex"
+            , Attr.style "align-items" "center"
+            , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
+            , Attr.style "background-color" bgColor
+            , Attr.style "color" fgColor
+            , Attr.style "border-radius" theme.radii.sm
+            , Attr.style "transition" theme.transitions.fast
+            ]
+
+        disabledStyles =
+            if rec.disabled then
+                [ Attr.style "opacity" "0.5", Attr.style "cursor" "not-allowed" ]
+            else
+                []
+    in
+    Html.div (styles ++ disabledStyles)
+        [ Html.div (htmlAttrs ++ labelStyles ++ focusStyles)
+            [ expandIndicator
+            , Html.span [] [ Html.text rec.label ]
+            ]
+        , Html.div [] children
+        ]

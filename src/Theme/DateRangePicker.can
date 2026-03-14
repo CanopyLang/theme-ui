@@ -1,0 +1,330 @@
+module Theme.DateRangePicker exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , placeholder, disabled, required, label
+    , htmlAttributes
+    )
+
+{-| Themed date range picker. Renders a pair of date inputs with a
+connecting separator and optional calendar dropdown for selecting a
+start and end date.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Options
+@docs placeholder, disabled, required, label
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed date range picker. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , placeholderText : String
+    , isDisabled : Bool
+    , isRequired : Bool
+    , labelText : Maybe String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , placeholderText = "YYYY-MM-DD"
+    , isDisabled = False
+    , isRequired = False
+    , labelText = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small date range picker. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small date range picker. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium date range picker. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large date range picker. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large date range picker. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- OPTIONS
+
+
+{-| Set the placeholder text for both date inputs. Defaults to "YYYY-MM-DD". -}
+placeholder : String -> Attribute msg
+placeholder text =
+    Attribute (\c -> { c | placeholderText = text })
+
+
+{-| Mark the date range picker as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Mark the date range picker as required. -}
+required : Attribute msg
+required =
+    Attribute (\c -> { c | isRequired = True })
+
+
+{-| Set a visible label above the date range picker. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the date range picker container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed date range picker. Takes a theme, the start date string,
+the end date string, and a list of attributes.
+
+    Theme.DateRangePicker.view theme "2026-03-01" "2026-03-14"
+        [ Theme.DateRangePicker.label "Trip dates"
+        , Theme.DateRangePicker.required
+        ]
+-}
+view : Theme -> String -> String -> List (Attribute msg) -> Html.Html msg
+view theme startValue endValue attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.label
+                        [ Attr.style "display" "block"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        , Attr.style "color" theme.colors.fg
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        inputStyles =
+            [ Attr.style "padding" padding
+            , Attr.style "font-size" fontSize
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "line-height" theme.typography.lineHeightNormal
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "background-color" theme.colors.bg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "border-radius" borderRadius
+            , Attr.style "outline" "none"
+            , Attr.style "transition" theme.transitions.fast
+            , Attr.style "flex" "1"
+            , Attr.style "min-width" "0"
+            , Attr.style "box-sizing" "border-box"
+            , Attr.style "opacity"
+                (if config.isDisabled then "0.5" else "1")
+            , Attr.style "cursor"
+                (if config.isDisabled then "not-allowed" else "text")
+            ]
+
+        startInput =
+            Html.input
+                ([ Attr.type_ "date"
+                 , Attr.value startValue
+                 , Attr.placeholder config.placeholderText
+                 , Attr.disabled config.isDisabled
+                 , Attr.attribute "aria-label" "Start date"
+                 , Attr.attribute "aria-required" (boolStr config.isRequired)
+                 ]
+                    ++ inputStyles
+                )
+                []
+
+        endInput =
+            Html.input
+                ([ Attr.type_ "date"
+                 , Attr.value endValue
+                 , Attr.placeholder config.placeholderText
+                 , Attr.disabled config.isDisabled
+                 , Attr.attribute "aria-label" "End date"
+                 , Attr.attribute "aria-required" (boolStr config.isRequired)
+                 ]
+                    ++ inputStyles
+                )
+                []
+
+        separator =
+            Html.span
+                [ Attr.style "display" "flex"
+                , Attr.style "align-items" "center"
+                , Attr.style "padding" ("0 " ++ theme.spacing.xs)
+                , Attr.style "color" theme.colors.fgMuted
+                , Attr.style "font-size" fontSize
+                , Attr.attribute "aria-hidden" "true"
+                ]
+                [ Html.text "\u{2013}" ]
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "font-family" theme.typography.family
+         ]
+            ++ config.htmlAttrs
+        )
+        (labelElement
+            ++ [ Html.div
+                    [ Attr.style "display" "flex"
+                    , Attr.style "align-items" "center"
+                    , Attr.attribute "role" "group"
+                    , Attr.attribute "aria-label" "Date range"
+                    ]
+                    [ startInput, separator, endInput ]
+               ]
+        )
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.125rem 0.375rem"
+
+        Recipe.Sm ->
+            "0.25rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 0.75rem"
+
+        Recipe.Lg ->
+            "0.625rem 1rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.25rem"
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then
+        "true"
+    else
+        "false"

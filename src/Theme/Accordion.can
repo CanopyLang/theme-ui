@@ -1,0 +1,175 @@
+module Theme.Accordion exposing
+    ( Attribute
+    , view
+    , section, single, multiple, expanded
+    )
+
+{-| Themed accordion wrapping `Ui.Accordion` with visual styling from
+the design system.
+
+Renders vertically stacked expandable sections with themed borders,
+colors, and typography. Section headers use the primary color on hover
+and expanded sections show a left-side accent border.
+
+# View
+@docs view
+
+# Attributes
+@docs Attribute, section, single, multiple, expanded
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Accordion as Accordion
+
+
+-- CONFIG
+
+
+type alias Config msg =
+    { sections : List (SectionEntry msg)
+    , collapseMode : Accordion.CollapseMode
+    , expanded : List String
+    }
+
+
+type alias SectionEntry msg =
+    { key : String
+    , headerLabel : String
+    , content : Html.Html msg
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { sections = []
+    , collapseMode = Accordion.Single
+    , expanded = []
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed accordion. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+{-| Add a collapsible section with a key, header label, and content. -}
+section : String -> String -> Html.Html msg -> Attribute msg
+section key headerLabel content =
+    Attribute (\c -> { c | sections = c.sections ++ [ { key = key, headerLabel = headerLabel, content = content } ] })
+
+
+{-| Allow only one section to be open at a time. -}
+single : Attribute msg
+single =
+    Attribute (\c -> { c | collapseMode = Accordion.Single })
+
+
+{-| Allow multiple sections to be open simultaneously. -}
+multiple : Attribute msg
+multiple =
+    Attribute (\c -> { c | collapseMode = Accordion.Multiple })
+
+
+{-| Set which sections start expanded by their keys. -}
+expanded : List String -> Attribute msg
+expanded keys =
+    Attribute (\c -> { c | expanded = keys })
+
+
+-- VIEW
+
+
+{-| Render a themed accordion. Takes a theme, unique id, message
+wrapper, configuration attributes, and component state. -}
+view : Theme -> String -> (Accordion.Msg -> msg) -> List (Attribute msg) -> Accordion.State -> Html.Html msg
+view theme id toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            List.map (\entry -> Accordion.section entry.key entry.headerLabel entry.content) config.sections
+                ++ [ Accordion.simpleOnMsg toMsg
+                   , collapseAttr config.collapseMode
+                   , Accordion.simpleExpanded config.expanded
+                   , Accordion.simpleRenderContainer (themedContainer theme)
+                   , Accordion.simpleRenderSection (themedSection theme)
+                   ]
+    in
+    Accordion.simple id simpleAttrs state
+
+
+collapseAttr : Accordion.CollapseMode -> Accordion.SimpleAttribute msg
+collapseAttr mode =
+    case mode of
+        Accordion.Single ->
+            Accordion.simpleSingle
+
+        Accordion.Multiple ->
+            Accordion.simpleMultiple
+
+
+-- STYLES
+
+
+themedContainer : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedContainer theme htmlAttrs children =
+    let
+        styles =
+            [ Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" theme.typography.md
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "border-radius" theme.radii.md
+            , Attr.style "overflow" "hidden"
+            ]
+    in
+    Html.div (htmlAttrs ++ styles) children
+
+
+themedSection : Theme -> Accordion.Section -> { isExpanded : Bool } -> { header : List (Html.Attribute msg) -> Html.Html msg, panel : List (Html.Attribute msg) -> Html.Html msg } -> Html.Html msg
+themedSection theme sec status parts =
+    let
+        borderStyle =
+            if status.isExpanded then
+                [ Attr.style "border-left" ("3px solid " ++ theme.colors.primary) ]
+            else
+                [ Attr.style "border-left" "3px solid transparent" ]
+
+        sectionStyles =
+            [ Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "transition" theme.transitions.fast
+            ]
+
+        headerStyles =
+            [ Attr.style "display" "flex"
+            , Attr.style "align-items" "center"
+            , Attr.style "width" "100%"
+            , Attr.style "padding" (theme.spacing.md ++ " " ++ theme.spacing.lg)
+            , Attr.style "background" (if status.isExpanded then theme.colors.bgSubtle else theme.colors.bg)
+            , Attr.style "border" "none"
+            , Attr.style "cursor" "pointer"
+            , Attr.style "font-family" "inherit"
+            , Attr.style "font-size" "inherit"
+            , Attr.style "font-weight" theme.typography.weightMedium
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "text-align" "left"
+            , Attr.style "transition" theme.transitions.fast
+            ]
+
+        panelStyles =
+            [ Attr.style "padding" (theme.spacing.md ++ " " ++ theme.spacing.lg)
+            , Attr.style "background" theme.colors.bg
+            , Attr.style "color" theme.colors.fg
+            ]
+    in
+    Html.div (sectionStyles ++ borderStyle)
+        [ parts.header headerStyles
+        , parts.panel panelStyles
+        ]

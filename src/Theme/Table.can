@@ -1,0 +1,407 @@
+module Theme.Table exposing
+    ( Attribute, view
+    , Column, column
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , striped, bordered, hoverable
+    , caption
+    , htmlAttributes
+    )
+
+{-| Themed data table component. Renders a fully styled HTML table with
+column headers and row data, supporting striped rows, borders, and hover
+highlighting.
+
+# View
+@docs Attribute, view
+
+# Columns
+@docs Column, column
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Visual Options
+@docs striped, bordered, hoverable
+
+# Content
+@docs caption
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- COLUMN
+
+
+{-| Definition of a single table column. Contains a header label and a
+function that extracts cell content from a row datum. -}
+type alias Column row msg =
+    { header : String
+    , viewCell : row -> Html.Html msg
+    }
+
+
+{-| Create a column definition from a header label and a cell renderer.
+
+    column "Name" (\user -> Html.text user.name)
+-}
+column : String -> (row -> Html.Html msg) -> Column row msg
+column header cellFn =
+    { header = header
+    , viewCell = cellFn
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed table. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , isStriped : Bool
+    , isBordered : Bool
+    , isHoverable : Bool
+    , captionText : Maybe String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Neutral
+    , isStriped = False
+    , isBordered = False
+    , isHoverable = False
+    , captionText = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small table sizing. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small table sizing. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium table sizing. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large table sizing. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large table sizing. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme for the table header. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme for the table header. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme for the table header. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme for the table header. This is the default. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme for the table header. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme for the table header. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme for the table header. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- VISUAL OPTIONS
+
+
+{-| Alternate row backgrounds for readability. -}
+striped : Attribute msg
+striped =
+    Attribute (\c -> { c | isStriped = True })
+
+
+{-| Show borders around all cells. -}
+bordered : Attribute msg
+bordered =
+    Attribute (\c -> { c | isBordered = True })
+
+
+{-| Highlight rows on mouse hover. -}
+hoverable : Attribute msg
+hoverable =
+    Attribute (\c -> { c | isHoverable = True })
+
+
+-- CONTENT
+
+
+{-| Add a caption above the table for accessibility. -}
+caption : String -> Attribute msg
+caption text =
+    Attribute (\c -> { c | captionText = Just text })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the table element. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed data table. Takes a theme, list of column definitions,
+list of row data, and a list of attributes.
+
+    Theme.Table.view theme
+        [ Table.column "Name" (\u -> Html.text u.name)
+        , Table.column "Email" (\u -> Html.text u.email)
+        ]
+        users
+        [ Table.striped, Table.bordered ]
+-}
+view : Theme -> List (Column row msg) -> List row -> List (Attribute msg) -> Html.Html msg
+view theme columns rows attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        cellPadding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        headerBg =
+            headerBgColor theme config.colorScheme
+
+        headerFg =
+            headerFgColor theme config.colorScheme
+
+        borderColor =
+            theme.colors.border
+
+        borderAttr =
+            if config.isBordered then
+                theme.borders.thin ++ " solid " ++ borderColor
+            else
+                "none"
+
+        captionElement =
+            case config.captionText of
+                Just text ->
+                    [ Html.caption
+                        [ Attr.style "padding" cellPadding
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "color" theme.colors.fgMuted
+                        , Attr.style "text-align" "left"
+                        , Attr.style "caption-side" "top"
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        headerRow =
+            Html.thead []
+                [ Html.tr []
+                    (List.map
+                        (\col ->
+                            Html.th
+                                [ Attr.style "padding" cellPadding
+                                , Attr.style "font-size" fontSize
+                                , Attr.style "font-weight" theme.typography.weightSemibold
+                                , Attr.style "text-align" "left"
+                                , Attr.style "background-color" headerBg
+                                , Attr.style "color" headerFg
+                                , Attr.style "border-bottom" (theme.borders.normal ++ " solid " ++ borderColor)
+                                , Attr.style "border" borderAttr
+                                , Attr.attribute "scope" "col"
+                                ]
+                                [ Html.text col.header ]
+                        )
+                        columns
+                    )
+                ]
+
+        bodyRows =
+            Html.tbody []
+                (List.indexedMap
+                    (\idx row ->
+                        let
+                            rowBg =
+                                if config.isStriped && modBy 2 idx == 1 then
+                                    theme.colors.bgSubtle
+                                else
+                                    "transparent"
+                        in
+                        Html.tr
+                            [ Attr.style "background-color" rowBg ]
+                            (List.map
+                                (\col ->
+                                    Html.td
+                                        [ Attr.style "padding" cellPadding
+                                        , Attr.style "font-size" fontSize
+                                        , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ borderColor)
+                                        , Attr.style "border" borderAttr
+                                        , Attr.style "color" theme.colors.fg
+                                        ]
+                                        [ col.viewCell row ]
+                                )
+                                columns
+                            )
+                    )
+                    rows
+                )
+    in
+    Html.table
+        ([ Attr.style "width" "100%"
+         , Attr.style "border-collapse" "collapse"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "line-height" theme.typography.lineHeightNormal
+         , Attr.attribute "role" "table"
+         ]
+            ++ config.htmlAttrs
+        )
+        (captionElement ++ [ headerRow, bodyRows ])
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.25rem 0.5rem"
+
+        Recipe.Sm ->
+            "0.375rem 0.75rem"
+
+        Recipe.Md ->
+            "0.5rem 1rem"
+
+        Recipe.Lg ->
+            "0.75rem 1.25rem"
+
+        Recipe.Xl ->
+            "1rem 1.5rem"
+
+
+headerBgColor : Theme -> Recipe.ColorScheme -> String
+headerBgColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.bgSubtle
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+headerFgColor : Theme -> Recipe.ColorScheme -> String
+headerFgColor theme scheme =
+    case scheme of
+        Recipe.Neutral ->
+            theme.colors.fg
+
+        Recipe.Primary ->
+            theme.colors.primaryFg
+
+        Recipe.Secondary ->
+            theme.colors.secondaryFg
+
+        Recipe.Accent ->
+            theme.colors.accentFg
+
+        Recipe.Success ->
+            theme.colors.successFg
+
+        Recipe.Warning ->
+            theme.colors.warningFg
+
+        Recipe.Danger ->
+            theme.colors.dangerFg

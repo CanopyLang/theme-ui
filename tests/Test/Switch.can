@@ -1,0 +1,156 @@
+module Test.Switch exposing (main)
+
+import Theme
+import Theme.Switch as Switch
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Switch"
+        [ stateTests
+        , attributeConstructorTests
+        , colorSchemeTests
+        , sizeTests
+        ]
+
+
+stateTests : Test
+stateTests =
+    describe "state management"
+        [ test "init with checked False" <| \_ ->
+            let
+                state = Switch.init { checked = False }
+            in
+            Expect.equal (Switch.isChecked state) False
+        , test "init with checked True" <| \_ ->
+            let
+                state = Switch.init { checked = True }
+            in
+            Expect.equal (Switch.isChecked state) True
+        , test "toggle flips from False to True" <| \_ ->
+            let
+                state = Switch.init { checked = False }
+                toggled = Switch.toggle state
+            in
+            Expect.equal (Switch.isChecked toggled) True
+        , test "toggle flips from True to False" <| \_ ->
+            let
+                state = Switch.init { checked = True }
+                toggled = Switch.toggle state
+            in
+            Expect.equal (Switch.isChecked toggled) False
+        , test "double toggle returns to original state" <| \_ ->
+            let
+                state = Switch.init { checked = False }
+                doubleToggled = Switch.toggle (Switch.toggle state)
+            in
+            Expect.equal (Switch.isChecked doubleToggled) False
+        , test "triple toggle from True ends on False" <| \_ ->
+            let
+                state = Switch.init { checked = True }
+                tripled = Switch.toggle (Switch.toggle (Switch.toggle state))
+            in
+            Expect.equal (Switch.isChecked tripled) False
+        ]
+
+
+attributeConstructorTests : Test
+attributeConstructorTests =
+    describe "attribute constructors"
+        [ test "disabled constructs" <| \_ ->
+            let
+                _ = Switch.disabled
+            in
+            Expect.pass
+        , test "htmlAttributes constructs" <| \_ ->
+            let
+                _ = Switch.htmlAttributes []
+            in
+            Expect.pass
+        ]
+
+
+colorSchemeTests : Test
+colorSchemeTests =
+    describe "color scheme attributes"
+        [ test "primary constructs" <| \_ ->
+            let
+                _ = Switch.primary
+            in
+            Expect.pass
+        , test "secondary constructs" <| \_ ->
+            let
+                _ = Switch.secondary
+            in
+            Expect.pass
+        , test "accent constructs" <| \_ ->
+            let
+                _ = Switch.accent
+            in
+            Expect.pass
+        , test "neutral constructs" <| \_ ->
+            let
+                _ = Switch.neutral
+            in
+            Expect.pass
+        , test "success constructs" <| \_ ->
+            let
+                _ = Switch.success
+            in
+            Expect.pass
+        , test "warning constructs" <| \_ ->
+            let
+                _ = Switch.warning
+            in
+            Expect.pass
+        , test "danger constructs" <| \_ ->
+            let
+                _ = Switch.danger
+            in
+            Expect.pass
+        , test "all color schemes collect in a list" <| \_ ->
+            let
+                attrs =
+                    [ Switch.primary
+                    , Switch.secondary
+                    , Switch.accent
+                    , Switch.neutral
+                    , Switch.success
+                    , Switch.warning
+                    , Switch.danger
+                    ]
+            in
+            Expect.equal (List.length attrs) 7
+        ]
+
+
+sizeTests : Test
+sizeTests =
+    describe "size attributes"
+        [ test "sm constructs" <| \_ ->
+            let
+                _ = Switch.sm
+            in
+            Expect.pass
+        , test "md constructs" <| \_ ->
+            let
+                _ = Switch.md
+            in
+            Expect.pass
+        , test "lg constructs" <| \_ ->
+            let
+                _ = Switch.lg
+            in
+            Expect.pass
+        , test "combined size and color in a list" <| \_ ->
+            let
+                attrs =
+                    [ Switch.lg
+                    , Switch.success
+                    , Switch.disabled
+                    ]
+            in
+            Expect.equal (List.length attrs) 3
+        ]

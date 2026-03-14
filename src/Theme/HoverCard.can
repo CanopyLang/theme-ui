@@ -1,0 +1,162 @@
+module Theme.HoverCard exposing
+    ( Attribute, view
+    , trigger, content
+    )
+
+{-| Themed hover card wrapping `Ui.HoverCard` with visual styling from
+the design system.
+
+Renders a hover-triggered floating card with interactive content.
+Unlike Tooltip, HoverCard uses `role="dialog"` because its content can
+contain links and buttons. Styled with themed colors, shadows, and
+border radius.
+
+# View
+@docs Attribute, view
+
+# Attributes
+@docs trigger, content
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.HoverCard as HoverCard
+
+
+-- CONFIG
+
+
+type alias Config msg =
+    { triggerContent : Maybe (Html.Html msg)
+    , cardContent : Maybe (Html.Html msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { triggerContent = Nothing
+    , cardContent = Nothing
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed hover card. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+{-| Set the trigger element that opens the hover card on hover. -}
+trigger : Html.Html msg -> Attribute msg
+trigger html =
+    Attribute (\c -> { c | triggerContent = Just html })
+
+
+{-| Set the card content displayed when hovered. -}
+content : Html.Html msg -> Attribute msg
+content html =
+    Attribute (\c -> { c | cardContent = Just html })
+
+
+-- VIEW
+
+
+{-| Render a themed hover card. Takes a theme, unique id, message
+wrapper, configuration attributes, and component state.
+
+    Theme.HoverCard.view theme "user-card" HoverCardMsg
+        [ Theme.HoverCard.trigger (Html.text "@username")
+        , Theme.HoverCard.content userProfileHtml
+        ]
+        model.hoverCardState
+-}
+view : Theme -> String -> (HoverCard.Msg -> msg) -> List (Attribute msg) -> HoverCard.State -> Html.Html msg
+view theme id toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            [ HoverCard.simpleOnMsg toMsg
+            , HoverCard.simpleRenderTrigger (themedTrigger theme config)
+            , HoverCard.simpleRenderContent (themedContent theme config)
+            ]
+                ++ triggerAttr config
+                ++ contentAttr config
+    in
+    HoverCard.simple id simpleAttrs state
+
+
+triggerAttr : Config msg -> List (HoverCard.SimpleAttribute msg)
+triggerAttr config =
+    case config.triggerContent of
+        Just html ->
+            [ HoverCard.simpleTrigger html ]
+
+        Nothing ->
+            []
+
+
+contentAttr : Config msg -> List (HoverCard.SimpleAttribute msg)
+contentAttr config =
+    case config.cardContent of
+        Just html ->
+            [ HoverCard.simpleContent html ]
+
+        Nothing ->
+            []
+
+
+-- STYLES
+
+
+themedTrigger : Theme -> Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger theme config htmlAttrs =
+    let
+        styles =
+            [ Attr.style "display" "inline-block"
+            , Attr.style "cursor" "pointer"
+            , Attr.style "color" theme.colors.primary
+            , Attr.style "text-decoration" "underline"
+            , Attr.style "text-decoration-style" "dotted"
+            ]
+
+        contentHtml =
+            case config.triggerContent of
+                Just html ->
+                    html
+
+                Nothing ->
+                    Html.text ""
+    in
+    Html.span (htmlAttrs ++ styles) [ contentHtml ]
+
+
+themedContent : Theme -> Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedContent theme config htmlAttrs =
+    let
+        styles =
+            [ Attr.style "background-color" theme.colors.bg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "border-radius" theme.radii.lg
+            , Attr.style "box-shadow" theme.shadows.lg
+            , Attr.style "padding" theme.spacing.lg
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" theme.typography.md
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "max-width" "20rem"
+            , Attr.style "z-index" "40"
+            ]
+
+        bodyHtml =
+            case config.cardContent of
+                Just html ->
+                    html
+
+                Nothing ->
+                    Html.text ""
+    in
+    Html.div (htmlAttrs ++ styles) [ bodyHtml ]

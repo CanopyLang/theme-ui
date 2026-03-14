@@ -1,0 +1,326 @@
+module Theme.ColorSlider exposing
+    ( Attribute, view
+    , Channel(..)
+    , xs, sm, md, lg, xl
+    , disabled
+    , htmlAttributes
+    )
+
+{-| Themed color channel slider. Renders a horizontal gradient track for a
+single color channel (hue, saturation, brightness, red, green, blue, or
+alpha) with a draggable thumb.
+
+# View
+@docs Attribute, view
+
+# Channel
+@docs Channel
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# State
+@docs disabled
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- CHANNEL
+
+
+{-| The color channel this slider controls. -}
+type Channel
+    = Hue
+    | Saturation
+    | Brightness
+    | Red
+    | Green
+    | Blue
+    | Alpha
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed color slider. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , isDisabled : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , isDisabled = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small color slider. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small color slider. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium color slider. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large color slider. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large color slider. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- STATE
+
+
+{-| Mark the color slider as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the color slider container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed color channel slider. Takes a theme, the channel type,
+the current value (0.0-1.0 for most channels, 0.0-360.0 for hue), and a
+list of attributes.
+
+    Theme.ColorSlider.view theme Hue 217.0 []
+    Theme.ColorSlider.view theme Alpha 0.8 []
+-}
+view : Theme -> Channel -> Float -> List (Attribute msg) -> Html.Html msg
+view theme channel value attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        trackHeight =
+            trackHeightForRecipeSize config.size
+
+        thumbSize =
+            thumbSizeForRecipeSize config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        gradient =
+            gradientForChannel channel
+
+        channelLabel =
+            channelName channel
+
+        maxVal =
+            channelMax channel
+
+        normalizedPos =
+            value / maxVal * 100.0
+
+        posStr =
+            String.fromFloat normalizedPos ++ "%"
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "gap" theme.spacing.xs
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "opacity"
+            (if config.isDisabled then "0.5" else "1")
+         ]
+            ++ config.htmlAttrs
+        )
+        [ Html.div
+            [ Attr.style "position" "relative"
+            , Attr.style "width" "100%"
+            , Attr.style "height" trackHeight
+            , Attr.style "border-radius" borderRadius
+            , Attr.style "background" gradient
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            , Attr.style "cursor"
+                (if config.isDisabled then "not-allowed" else "pointer")
+            , Attr.style "user-select" "none"
+            , Attr.style "touch-action" "none"
+            , Attr.attribute "role" "slider"
+            , Attr.attribute "aria-label" channelLabel
+            , Attr.attribute "aria-valuemin" "0"
+            , Attr.attribute "aria-valuemax" (String.fromFloat maxVal)
+            , Attr.attribute "aria-valuenow" (String.fromFloat value)
+            , Attr.tabindex 0
+            ]
+            [ Html.div
+                [ Attr.style "position" "absolute"
+                , Attr.style "left" posStr
+                , Attr.style "top" "50%"
+                , Attr.style "transform" "translate(-50%, -50%)"
+                , Attr.style "width" thumbSize
+                , Attr.style "height" thumbSize
+                , Attr.style "border-radius" theme.radii.full
+                , Attr.style "border" "2px solid white"
+                , Attr.style "box-shadow" ("0 0 0 1px rgba(0,0,0,0.3), " ++ theme.shadows.sm)
+                , Attr.style "pointer-events" "none"
+                ]
+                []
+            ]
+        ]
+
+
+-- INTERNAL HELPERS
+
+
+trackHeightForRecipeSize : Recipe.Size -> String
+trackHeightForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "10px"
+
+        Recipe.Sm ->
+            "12px"
+
+        Recipe.Md ->
+            "14px"
+
+        Recipe.Lg ->
+            "16px"
+
+        Recipe.Xl ->
+            "20px"
+
+
+thumbSizeForRecipeSize : Recipe.Size -> String
+thumbSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "14px"
+
+        Recipe.Sm ->
+            "16px"
+
+        Recipe.Md ->
+            "18px"
+
+        Recipe.Lg ->
+            "20px"
+
+        Recipe.Xl ->
+            "24px"
+
+
+gradientForChannel : Channel -> String
+gradientForChannel channel =
+    case channel of
+        Hue ->
+            "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
+
+        Saturation ->
+            "linear-gradient(to right, #808080, #ff0000)"
+
+        Brightness ->
+            "linear-gradient(to right, #000000, #ffffff)"
+
+        Red ->
+            "linear-gradient(to right, #000000, #ff0000)"
+
+        Green ->
+            "linear-gradient(to right, #000000, #00ff00)"
+
+        Blue ->
+            "linear-gradient(to right, #000000, #0000ff)"
+
+        Alpha ->
+            "linear-gradient(to right, transparent, #000000)"
+
+
+channelName : Channel -> String
+channelName channel =
+    case channel of
+        Hue ->
+            "Hue"
+
+        Saturation ->
+            "Saturation"
+
+        Brightness ->
+            "Brightness"
+
+        Red ->
+            "Red"
+
+        Green ->
+            "Green"
+
+        Blue ->
+            "Blue"
+
+        Alpha ->
+            "Alpha"
+
+
+channelMax : Channel -> Float
+channelMax channel =
+    case channel of
+        Hue ->
+            360.0
+
+        Saturation ->
+            1.0
+
+        Brightness ->
+            1.0
+
+        Red ->
+            255.0
+
+        Green ->
+            255.0
+
+        Blue ->
+            255.0
+
+        Alpha ->
+            1.0

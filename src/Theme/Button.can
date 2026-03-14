@@ -1,0 +1,518 @@
+module Theme.Button exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , xs, sm, md, lg, xl
+    , solid, outline, ghost, subtle
+    , disabled, loading
+    , icon, iconRight
+    , onClick, htmlAttributes
+    )
+
+{-| Themed button component with configurable color scheme, size, and
+visual treatment. Renders a fully styled `<button>` element using
+inline styles derived from the current theme.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Visual
+@docs solid, outline, ghost, subtle
+
+# State
+@docs disabled, loading
+
+# Content
+@docs icon, iconRight
+
+# Events
+@docs onClick, htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Html.Events as Events
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed button. -}
+type Attribute msg
+    = Attribute (ButtonConfig msg -> ButtonConfig msg)
+
+
+type alias ButtonConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , visual : Recipe.Visual
+    , isDisabled : Bool
+    , isLoading : Bool
+    , iconLeft : Maybe (Html.Html msg)
+    , iconRightContent : Maybe (Html.Html msg)
+    , onClickMsg : Maybe msg
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : ButtonConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , visual = Recipe.Solid
+    , isDisabled = False
+    , isLoading = False
+    , iconLeft = Nothing
+    , iconRightContent = Nothing
+    , onClickMsg = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> ButtonConfig msg -> ButtonConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Extra-small button size. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small button size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium button size. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large button size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large button size. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- VISUAL
+
+
+{-| Solid visual treatment with filled background. This is the default. -}
+solid : Attribute msg
+solid =
+    Attribute (\c -> { c | visual = Recipe.Solid })
+
+
+{-| Outline visual treatment with colored border and transparent background. -}
+outline : Attribute msg
+outline =
+    Attribute (\c -> { c | visual = Recipe.Outline })
+
+
+{-| Ghost visual treatment with no background or border. -}
+ghost : Attribute msg
+ghost =
+    Attribute (\c -> { c | visual = Recipe.Ghost })
+
+
+{-| Subtle visual treatment with a muted tinted background. -}
+subtle : Attribute msg
+subtle =
+    Attribute (\c -> { c | visual = Recipe.Subtle })
+
+
+-- STATE
+
+
+{-| Mark the button as disabled. Prevents interaction and applies
+reduced opacity styling. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Mark the button as loading. Prevents interaction and shows a
+loading indicator. -}
+loading : Attribute msg
+loading =
+    Attribute (\c -> { c | isLoading = True })
+
+
+-- CONTENT
+
+
+{-| Place an icon before the button label. -}
+icon : Html.Html msg -> Attribute msg
+icon iconHtml =
+    Attribute (\c -> { c | iconLeft = Just iconHtml })
+
+
+{-| Place an icon after the button label. -}
+iconRight : Html.Html msg -> Attribute msg
+iconRight iconHtml =
+    Attribute (\c -> { c | iconRightContent = Just iconHtml })
+
+
+-- EVENTS
+
+
+{-| Attach a click handler to the button. -}
+onClick : msg -> Attribute msg
+onClick msg =
+    Attribute (\c -> { c | onClickMsg = Just msg })
+
+
+{-| Add raw HTML attributes to the button element. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed button. The first argument is the theme, the second
+is the button label text, and the third is a list of attributes.
+
+    Theme.Button.view theme "Save"
+        [ Theme.Button.primary
+        , Theme.Button.md
+        , Theme.Button.onClick SaveClicked
+        ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme label attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        styles =
+            buttonStyles theme config
+
+        isInert =
+            config.isDisabled || config.isLoading
+
+        clickHandler =
+            case config.onClickMsg of
+                Just msg ->
+                    if isInert then
+                        []
+                    else
+                        [ Events.onClick msg ]
+
+                Nothing ->
+                    []
+
+        leftIcon =
+            case config.iconLeft of
+                Just ic ->
+                    [ Html.span [ Attr.style "display" "inline-flex" ] [ ic ] ]
+
+                Nothing ->
+                    []
+
+        rightIcon =
+            case config.iconRightContent of
+                Just ic ->
+                    [ Html.span [ Attr.style "display" "inline-flex" ] [ ic ] ]
+
+                Nothing ->
+                    []
+
+        loadingSpinner =
+            if config.isLoading then
+                [ Html.span
+                    [ Attr.style "display" "inline-block"
+                    , Attr.style "width" "1em"
+                    , Attr.style "height" "1em"
+                    , Attr.style "border" "2px solid currentColor"
+                    , Attr.style "border-right-color" "transparent"
+                    , Attr.style "border-radius" "50%"
+                    , Attr.style "animation" "theme-button-spin 0.6s linear infinite"
+                    ]
+                    []
+                ]
+            else
+                []
+
+        content =
+            if config.isLoading then
+                loadingSpinner ++ [ Html.text label ]
+            else
+                leftIcon ++ [ Html.text label ] ++ rightIcon
+    in
+    Html.button
+        (styles
+            ++ clickHandler
+            ++ [ Attr.disabled isInert
+               , Attr.attribute "aria-busy" (boolStr config.isLoading)
+               ]
+            ++ config.htmlAttrs
+        )
+        content
+
+
+-- STYLING
+
+
+buttonStyles : Theme -> ButtonConfig msg -> List (Html.Attribute msg)
+buttonStyles theme config =
+    let
+        bgColor =
+            colorForScheme theme config.colorScheme config.visual
+
+        textColor =
+            fgForScheme theme config.colorScheme config.visual
+
+        borderStyle =
+            borderForVisual theme config.colorScheme config.visual
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+    in
+    [ Attr.style "background-color" bgColor
+    , Attr.style "color" textColor
+    , Attr.style "padding" padding
+    , Attr.style "font-size" fontSize
+    , Attr.style "border-radius" borderRadius
+    , Attr.style "border" borderStyle
+    , Attr.style "cursor"
+        (if config.isDisabled then
+            "not-allowed"
+         else if config.isLoading then
+            "wait"
+         else
+            "pointer"
+        )
+    , Attr.style "opacity"
+        (if config.isDisabled then
+            "0.5"
+         else
+            "1"
+        )
+    , Attr.style "display" "inline-flex"
+    , Attr.style "align-items" "center"
+    , Attr.style "justify-content" "center"
+    , Attr.style "gap" "0.5em"
+    , Attr.style "font-family" "inherit"
+    , Attr.style "font-weight" theme.typography.weightMedium
+    , Attr.style "line-height" theme.typography.lineHeightTight
+    , Attr.style "text-decoration" "none"
+    , Attr.style "white-space" "nowrap"
+    , Attr.style "transition" theme.transitions.normal
+    ]
+
+
+colorForScheme : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+colorForScheme theme scheme visual =
+    case visual of
+        Recipe.Solid ->
+            schemeColor theme scheme
+
+        Recipe.Outline ->
+            "transparent"
+
+        Recipe.Ghost ->
+            "transparent"
+
+        Recipe.Subtle ->
+            schemeSubtleBg theme scheme
+
+
+fgForScheme : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+fgForScheme theme scheme visual =
+    case visual of
+        Recipe.Solid ->
+            schemeFgColor theme scheme
+
+        Recipe.Outline ->
+            schemeColor theme scheme
+
+        Recipe.Ghost ->
+            schemeColor theme scheme
+
+        Recipe.Subtle ->
+            schemeColor theme scheme
+
+
+borderForVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+borderForVisual theme scheme visual =
+    case visual of
+        Recipe.Outline ->
+            theme.borders.thin ++ " solid " ++ schemeColor theme scheme
+
+        _ ->
+            "none"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primaryFg
+
+        Recipe.Secondary ->
+            theme.colors.secondaryFg
+
+        Recipe.Accent ->
+            theme.colors.accentFg
+
+        Recipe.Neutral ->
+            theme.colors.neutralFg
+
+        Recipe.Success ->
+            theme.colors.successFg
+
+        Recipe.Warning ->
+            theme.colors.warningFg
+
+        Recipe.Danger ->
+            theme.colors.dangerFg
+
+
+schemeSubtleBg : Theme -> Recipe.ColorScheme -> String
+schemeSubtleBg theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary ++ "1a"
+
+        Recipe.Secondary ->
+            theme.colors.secondary ++ "1a"
+
+        Recipe.Accent ->
+            theme.colors.accent ++ "1a"
+
+        Recipe.Neutral ->
+            theme.colors.bgMuted
+
+        Recipe.Success ->
+            theme.colors.success ++ "1a"
+
+        Recipe.Warning ->
+            theme.colors.warning ++ "1a"
+
+        Recipe.Danger ->
+            theme.colors.danger ++ "1a"
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.125rem 0.375rem"
+
+        Recipe.Sm ->
+            "0.25rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 1rem"
+
+        Recipe.Lg ->
+            "0.625rem 1.25rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.5rem"
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then
+        "true"
+    else
+        "false"

@@ -1,0 +1,396 @@
+module Theme.Switch exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , sm, md, lg
+    , disabled
+    , htmlAttributes
+    , init, update, isChecked, toggle
+    , State, Msg, OutMsg
+    )
+
+{-| Themed switch component wrapping `Ui.Switch`. Renders a styled
+toggle switch with a sliding thumb, correct `role="switch"`, and
+keyboard support.
+
+State management is delegated to `Ui.Switch`. This module re-exports
+`State`, `Msg`, `OutMsg`, `init`, `update`, `isChecked`, and `toggle`
+so that consumers only need to import `Theme.Switch`.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs sm, md, lg
+
+# State Modifiers
+@docs disabled
+
+# HTML
+@docs htmlAttributes
+
+# TEA (delegated to Ui.Switch)
+@docs State, Msg, OutMsg, init, update, isChecked, toggle
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Switch
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque switch state. See `Ui.Switch.State`. -}
+type alias State =
+    Ui.Switch.State
+
+
+{-| Switch messages. See `Ui.Switch.Msg`. -}
+type alias Msg =
+    Ui.Switch.Msg
+
+
+{-| Outgoing messages. See `Ui.Switch.OutMsg`. -}
+type alias OutMsg =
+    Ui.Switch.OutMsg
+
+
+{-| Initialize switch state.
+
+    Theme.Switch.init { checked = False }
+-}
+init : { checked : Bool } -> State
+init =
+    Ui.Switch.init
+
+
+{-| Process a switch message. Returns updated state and an optional
+`OutMsg` when the checked state changes. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Switch.update
+
+
+{-| Query whether the switch is currently checked. -}
+isChecked : State -> Bool
+isChecked =
+    Ui.Switch.isChecked
+
+
+{-| Flip the checked state programmatically. -}
+toggle : State -> State
+toggle =
+    Ui.Switch.toggle
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed switch. -}
+type Attribute msg
+    = Attribute (SwitchConfig msg -> SwitchConfig msg)
+
+
+type alias SwitchConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , isDisabled : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : SwitchConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , isDisabled = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> SwitchConfig msg -> SwitchConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Small switch size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium switch size. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large switch size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- STATE
+
+
+{-| Mark the switch as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Add raw HTML attributes to the switch container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed switch. The first argument is the theme, the second
+is the component ID, the third is the label text, the fourth is the
+message wrapper, the fifth is a list of attributes, and the sixth is
+the component state.
+
+    Theme.Switch.view theme "notifications" "Enable notifications"
+        SwitchMsg [ Theme.Switch.success ] model.notifSwitch
+-}
+view : Theme -> String -> String -> (Ui.Switch.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view theme id label toMsg attrs state =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        checked =
+            Ui.Switch.isChecked state
+
+        trackDimensions =
+            trackSize config.size
+
+        thumbDimension =
+            thumbSize config.size
+
+        thumbOffset =
+            thumbOffsetValue config.size checked
+    in
+    Ui.Switch.simple id label
+        [ Ui.Switch.simpleOnMsg toMsg
+        , if config.isDisabled then
+            Ui.Switch.simpleDisabled
+          else
+            Ui.Switch.simpleHtmlAttributes []
+        , Ui.Switch.simpleRenderLabel
+            (\labelAttrs ->
+                Html.span
+                    (labelAttrs
+                        ++ [ Attr.style "font-size" (Recipe.sizeToFont config.size)
+                           , Attr.style "font-family" "inherit"
+                           , Attr.style "color" theme.colors.fg
+                           , Attr.style "cursor"
+                                (if config.isDisabled then
+                                    "not-allowed"
+                                 else
+                                    "pointer"
+                                )
+                           ]
+                    )
+                    [ Html.text label ]
+            )
+        , Ui.Switch.simpleRenderSwitch
+            (\checkedState switchAttrs ->
+                Html.span
+                    (switchAttrs
+                        ++ [ Attr.style "display" "inline-flex"
+                           , Attr.style "align-items" "center"
+                           , Attr.style "width" trackDimensions.width
+                           , Attr.style "height" trackDimensions.height
+                           , Attr.style "border-radius" theme.radii.full
+                           , Attr.style "background-color"
+                                (if checkedState.isChecked then
+                                    schemeColor theme config.colorScheme
+                                 else
+                                    theme.colors.bgMuted
+                                )
+                           , Attr.style "padding" "2px"
+                           , Attr.style "cursor"
+                                (if config.isDisabled then
+                                    "not-allowed"
+                                 else
+                                    "pointer"
+                                )
+                           , Attr.style "opacity"
+                                (if config.isDisabled then
+                                    "0.5"
+                                 else
+                                    "1"
+                                )
+                           , Attr.style "transition" theme.transitions.normal
+                           , Attr.style "position" "relative"
+                           , Attr.style "flex-shrink" "0"
+                           ]
+                        ++ config.htmlAttrs
+                    )
+                    [ Html.span
+                        [ Attr.style "display" "block"
+                        , Attr.style "width" thumbDimension
+                        , Attr.style "height" thumbDimension
+                        , Attr.style "border-radius" theme.radii.full
+                        , Attr.style "background-color" "#ffffff"
+                        , Attr.style "box-shadow" theme.shadows.sm
+                        , Attr.style "transition" theme.transitions.normal
+                        , Attr.style "transform" ("translateX(" ++ thumbOffset ++ ")")
+                        ]
+                        []
+                    ]
+            )
+        ]
+        state
+
+
+-- STYLING HELPERS
+
+
+type alias TrackDimensions =
+    { width : String
+    , height : String
+    }
+
+
+trackSize : Recipe.Size -> TrackDimensions
+trackSize size =
+    case size of
+        Recipe.Xs ->
+            { width = "1.75rem", height = "1rem" }
+
+        Recipe.Sm ->
+            { width = "2rem", height = "1.125rem" }
+
+        Recipe.Md ->
+            { width = "2.75rem", height = "1.5rem" }
+
+        Recipe.Lg ->
+            { width = "3.25rem", height = "1.75rem" }
+
+        Recipe.Xl ->
+            { width = "3.75rem", height = "2rem" }
+
+
+thumbSize : Recipe.Size -> String
+thumbSize size =
+    case size of
+        Recipe.Xs ->
+            "0.75rem"
+
+        Recipe.Sm ->
+            "0.875rem"
+
+        Recipe.Md ->
+            "1.25rem"
+
+        Recipe.Lg ->
+            "1.5rem"
+
+        Recipe.Xl ->
+            "1.75rem"
+
+
+thumbOffsetValue : Recipe.Size -> Bool -> String
+thumbOffsetValue size checked =
+    if checked then
+        case size of
+            Recipe.Xs ->
+                "0.75rem"
+
+            Recipe.Sm ->
+                "0.875rem"
+
+            Recipe.Md ->
+                "1.25rem"
+
+            Recipe.Lg ->
+                "1.5rem"
+
+            Recipe.Xl ->
+                "1.75rem"
+    else
+        "0"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

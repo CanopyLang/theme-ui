@@ -1,0 +1,225 @@
+module Theme.Avatar exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , src, fallback
+    , htmlAttributes
+    )
+
+{-| Themed avatar component that displays a user image with initials
+fallback. Shows the first character of the name when no image source
+is provided or while the image loads.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Content
+@docs src, fallback
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed avatar. -}
+type Attribute msg
+    = Attribute (AvatarConfig msg -> AvatarConfig msg)
+
+
+type alias AvatarConfig msg =
+    { size : Recipe.Size
+    , srcUrl : Maybe String
+    , fallbackText : Maybe String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : AvatarConfig msg
+defaultConfig =
+    { size = Recipe.Md
+    , srcUrl = Nothing
+    , fallbackText = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> AvatarConfig msg -> AvatarConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small avatar (24px). -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small avatar (32px). -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium avatar (40px). This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large avatar (48px). -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large avatar (64px). -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- CONTENT
+
+
+{-| Set the image source URL. When provided, displays the image inside
+the avatar circle. -}
+src : String -> Attribute msg
+src url =
+    Attribute (\c -> { c | srcUrl = Just url })
+
+
+{-| Override the fallback text shown when no image is available. By
+default the first character of the name is used. -}
+fallback : String -> Attribute msg
+fallback text =
+    Attribute (\c -> { c | fallbackText = Just text })
+
+
+{-| Add raw HTML attributes to the avatar container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed avatar. The first argument is the theme, the second
+is the user name (used for alt text and initials fallback), and the
+third is a list of attributes.
+
+    Theme.Avatar.view theme "Jane Doe"
+        [ Theme.Avatar.src "/images/jane.jpg"
+        , Theme.Avatar.lg
+        ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme name attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        dimension =
+            sizeToPixels config.size
+
+        fontSize =
+            sizeFontPx config.size
+
+        initials =
+            case config.fallbackText of
+                Just ft ->
+                    ft
+
+                Nothing ->
+                    String.left 1 (String.toUpper name)
+
+        containerStyles =
+            [ Attr.style "display" "inline-flex"
+            , Attr.style "align-items" "center"
+            , Attr.style "justify-content" "center"
+            , Attr.style "width" dimension
+            , Attr.style "height" dimension
+            , Attr.style "border-radius" theme.radii.full
+            , Attr.style "overflow" "hidden"
+            , Attr.style "background-color" theme.colors.bgMuted
+            , Attr.style "color" theme.colors.fgMuted
+            , Attr.style "font-size" fontSize
+            , Attr.style "font-weight" theme.typography.weightMedium
+            , Attr.style "font-family" "inherit"
+            , Attr.style "flex-shrink" "0"
+            , Attr.attribute "role" "img"
+            , Attr.attribute "aria-label" name
+            ]
+    in
+    case config.srcUrl of
+        Just url ->
+            Html.div
+                (containerStyles ++ config.htmlAttrs)
+                [ Html.img
+                    [ Attr.src url
+                    , Attr.alt name
+                    , Attr.style "width" "100%"
+                    , Attr.style "height" "100%"
+                    , Attr.style "object-fit" "cover"
+                    ]
+                    []
+                ]
+
+        Nothing ->
+            Html.div
+                (containerStyles ++ config.htmlAttrs)
+                [ Html.text initials ]
+
+
+-- SIZING
+
+
+sizeToPixels : Recipe.Size -> String
+sizeToPixels size =
+    case size of
+        Recipe.Xs ->
+            "1.5rem"
+
+        Recipe.Sm ->
+            "2rem"
+
+        Recipe.Md ->
+            "2.5rem"
+
+        Recipe.Lg ->
+            "3rem"
+
+        Recipe.Xl ->
+            "4rem"
+
+
+sizeFontPx : Recipe.Size -> String
+sizeFontPx size =
+    case size of
+        Recipe.Xs ->
+            "0.625rem"
+
+        Recipe.Sm ->
+            "0.75rem"
+
+        Recipe.Md ->
+            "0.875rem"
+
+        Recipe.Lg ->
+            "1rem"
+
+        Recipe.Xl ->
+            "1.375rem"

@@ -1,0 +1,423 @@
+module Theme.Checkbox exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , sm, md, lg
+    , disabled
+    , htmlAttributes
+    , init, update, checkState, setCheckState
+    , State, Msg, OutMsg, CheckState
+    )
+
+{-| Themed checkbox component wrapping `Ui.Checkbox`. Renders a styled
+checkbox with a visible check indicator, label, and correct ARIA
+attributes including tri-state support.
+
+State management is delegated to `Ui.Checkbox`. This module re-exports
+`State`, `Msg`, `OutMsg`, `CheckState`, `init`, `update`, `checkState`,
+and `setCheckState` so that consumers only need to import
+`Theme.Checkbox`.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs sm, md, lg
+
+# State Modifiers
+@docs disabled
+
+# HTML
+@docs htmlAttributes
+
+# TEA (delegated to Ui.Checkbox)
+@docs State, Msg, OutMsg, CheckState, init, update, checkState, setCheckState
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Checkbox
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque checkbox state. See `Ui.Checkbox.State`. -}
+type alias State =
+    Ui.Checkbox.State
+
+
+{-| Checkbox messages. See `Ui.Checkbox.Msg`. -}
+type alias Msg =
+    Ui.Checkbox.Msg
+
+
+{-| Outgoing messages. See `Ui.Checkbox.OutMsg`. -}
+type alias OutMsg =
+    Ui.Checkbox.OutMsg
+
+
+{-| Tri-state value: Checked, Unchecked, or Indeterminate.
+See `Ui.Checkbox.CheckState`. -}
+type alias CheckState =
+    Ui.Checkbox.CheckState
+
+
+{-| Initialize checkbox state.
+
+    Theme.Checkbox.init { checkState = Ui.Checkbox.Unchecked }
+-}
+init : { checkState : CheckState } -> State
+init =
+    Ui.Checkbox.init
+
+
+{-| Process a checkbox message. Returns updated state and an optional
+`OutMsg` when the check state changes. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Checkbox.update
+
+
+{-| Get the current check state. -}
+checkState : State -> CheckState
+checkState =
+    Ui.Checkbox.checkState
+
+
+{-| Programmatically set the check state. -}
+setCheckState : CheckState -> State -> State
+setCheckState =
+    Ui.Checkbox.setCheckState
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed checkbox. -}
+type Attribute msg
+    = Attribute (CheckboxConfig msg -> CheckboxConfig msg)
+
+
+type alias CheckboxConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , isDisabled : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : CheckboxConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , isDisabled = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> CheckboxConfig msg -> CheckboxConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Small checkbox size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium checkbox size. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large checkbox size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- STATE
+
+
+{-| Mark the checkbox as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Add raw HTML attributes to the checkbox container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed checkbox. The first argument is the theme, the
+second is the component ID, the third is the label text, the fourth is
+the message wrapper, the fifth is a list of attributes, and the sixth
+is the component state.
+
+    Theme.Checkbox.view theme "agree" "I agree to the terms"
+        CheckboxMsg [ Theme.Checkbox.primary ] model.agreeCheckbox
+-}
+view : Theme -> String -> String -> (Ui.Checkbox.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view theme id label toMsg attrs state =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        currentState =
+            Ui.Checkbox.checkState state
+
+        boxDimension =
+            boxSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        isCheckedOrMixed =
+            case currentState of
+                Ui.Checkbox.Checked ->
+                    True
+
+                Ui.Checkbox.Indeterminate ->
+                    True
+
+                Ui.Checkbox.Unchecked ->
+                    False
+
+        checkIndicator =
+            case currentState of
+                Ui.Checkbox.Checked ->
+                    "\u{2713}"
+
+                Ui.Checkbox.Indeterminate ->
+                    "\u{2212}"
+
+                Ui.Checkbox.Unchecked ->
+                    ""
+    in
+    Ui.Checkbox.simple id label
+        [ Ui.Checkbox.simpleOnMsg toMsg
+        , if config.isDisabled then
+            Ui.Checkbox.simpleDisabled
+          else
+            Ui.Checkbox.simpleHtmlAttributes []
+        , Ui.Checkbox.simpleRenderLabel
+            (\labelAttrs ->
+                Html.span
+                    (labelAttrs
+                        ++ [ Attr.style "font-size" fontSize
+                           , Attr.style "font-family" "inherit"
+                           , Attr.style "color" theme.colors.fg
+                           , Attr.style "cursor"
+                                (if config.isDisabled then
+                                    "not-allowed"
+                                 else
+                                    "pointer"
+                                )
+                           , Attr.style "user-select" "none"
+                           ]
+                    )
+                    [ Html.text label ]
+            )
+        , Ui.Checkbox.simpleRenderCheckbox
+            (\csState cbAttrs ->
+                Html.span
+                    (cbAttrs
+                        ++ [ Attr.style "display" "inline-flex"
+                           , Attr.style "align-items" "center"
+                           , Attr.style "justify-content" "center"
+                           , Attr.style "width" boxDimension
+                           , Attr.style "height" boxDimension
+                           , Attr.style "border-radius" theme.radii.sm
+                           , Attr.style "border"
+                                (if isCheckedOrMixed then
+                                    "none"
+                                 else
+                                    theme.borders.normal ++ " solid " ++ theme.colors.border
+                                )
+                           , Attr.style "background-color"
+                                (if isCheckedOrMixed then
+                                    schemeColor theme config.colorScheme
+                                 else
+                                    theme.colors.bg
+                                )
+                           , Attr.style "color"
+                                (if isCheckedOrMixed then
+                                    schemeFgColor theme config.colorScheme
+                                 else
+                                    "transparent"
+                                )
+                           , Attr.style "font-size" (checkFontSize config.size)
+                           , Attr.style "font-weight" theme.typography.weightBold
+                           , Attr.style "line-height" "1"
+                           , Attr.style "cursor"
+                                (if config.isDisabled then
+                                    "not-allowed"
+                                 else
+                                    "pointer"
+                                )
+                           , Attr.style "opacity"
+                                (if config.isDisabled then
+                                    "0.5"
+                                 else
+                                    "1"
+                                )
+                           , Attr.style "transition" theme.transitions.fast
+                           , Attr.style "flex-shrink" "0"
+                           ]
+                        ++ config.htmlAttrs
+                    )
+                    [ Html.text checkIndicator ]
+            )
+        ]
+        state
+
+
+-- STYLING HELPERS
+
+
+boxSize : Recipe.Size -> String
+boxSize size =
+    case size of
+        Recipe.Xs ->
+            "0.875rem"
+
+        Recipe.Sm ->
+            "1rem"
+
+        Recipe.Md ->
+            "1.25rem"
+
+        Recipe.Lg ->
+            "1.5rem"
+
+        Recipe.Xl ->
+            "1.75rem"
+
+
+checkFontSize : Recipe.Size -> String
+checkFontSize size =
+    case size of
+        Recipe.Xs ->
+            "0.5rem"
+
+        Recipe.Sm ->
+            "0.625rem"
+
+        Recipe.Md ->
+            "0.75rem"
+
+        Recipe.Lg ->
+            "0.875rem"
+
+        Recipe.Xl ->
+            "1rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primaryFg
+
+        Recipe.Secondary ->
+            theme.colors.secondaryFg
+
+        Recipe.Accent ->
+            theme.colors.accentFg
+
+        Recipe.Neutral ->
+            theme.colors.neutralFg
+
+        Recipe.Success ->
+            theme.colors.successFg
+
+        Recipe.Warning ->
+            theme.colors.warningFg
+
+        Recipe.Danger ->
+            theme.colors.dangerFg

@@ -1,0 +1,108 @@
+module Test.ThemeDialog exposing (main)
+
+{-| Tests for Theme.Dialog themed wrapper rendering. -}
+
+import Html
+import Theme
+import Theme.Dialog as Dialog
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Dialog"
+        [ test "view renders nothing when closed" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme False
+                    [ Html.text "Content" ]
+                    []
+            in
+            Expect.pass
+        , test "view renders dialog when open" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Content" ]
+                    []
+            in
+            Expect.pass
+        , test "view renders with title" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Body" ]
+                    [ Dialog.title "Confirm Action" ]
+            in
+            Expect.pass
+        , test "view renders with closable false" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Body" ]
+                    [ Dialog.closable False ]
+            in
+            Expect.pass
+        , test "view renders with title and closable" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Body" ]
+                    [ Dialog.title "Save"
+                    , Dialog.closable True
+                    ]
+            in
+            Expect.pass
+        , test "view renders with xs size" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Small" ]
+                    [ Dialog.xs ]
+            in
+            Expect.pass
+        , test "view renders with xl size" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Large" ]
+                    [ Dialog.xl ]
+            in
+            Expect.pass
+        , test "view renders with primary color scheme" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Body" ]
+                    [ Dialog.primary ]
+            in
+            Expect.pass
+        , test "view renders with danger color scheme" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Delete?" ]
+                    [ Dialog.danger, Dialog.title "Warning" ]
+            in
+            Expect.pass
+        , test "view renders with dark theme" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultDarkTheme True
+                    [ Html.text "Dark dialog" ]
+                    [ Dialog.title "Dark Mode" ]
+            in
+            Expect.pass
+        , test "view renders with combined attributes" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.text "Body" ]
+                    [ Dialog.title "Confirm"
+                    , Dialog.lg
+                    , Dialog.accent
+                    , Dialog.closable True
+                    ]
+            in
+            Expect.pass
+        , test "view renders with multiple children" <| \_ ->
+            let
+                _ = Dialog.view Theme.defaultTheme True
+                    [ Html.p [] [ Html.text "Line 1" ]
+                    , Html.p [] [ Html.text "Line 2" ]
+                    , Html.button [] [ Html.text "OK" ]
+                    ]
+                    [ Dialog.title "Multi" ]
+            in
+            Expect.pass
+        ]

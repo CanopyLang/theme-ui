@@ -1,0 +1,139 @@
+module Theme.Tooltip exposing
+    ( Attribute, view
+    , trigger, placement
+    )
+
+{-| Themed tooltip wrapping `Ui.Tooltip` with visual styling from the
+design system.
+
+Renders an accessible tooltip that appears on hover and focus with
+themed colors, shadows, and typography. The tooltip uses
+`role="tooltip"` and `aria-describedby`.
+
+# View
+@docs Attribute, view
+
+# Attributes
+@docs trigger, placement
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Tooltip as Tooltip
+
+
+-- CONFIG
+
+
+type alias Config msg =
+    { trigger : Maybe (Html.Html msg)
+    , placement : Tooltip.Placement
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { trigger = Nothing
+    , placement = Tooltip.Top
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed tooltip. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+{-| Set the trigger element that the tooltip describes. -}
+trigger : Html.Html msg -> Attribute msg
+trigger html =
+    Attribute (\c -> { c | trigger = Just html })
+
+
+{-| Set the tooltip placement relative to the trigger. -}
+placement : Tooltip.Placement -> Attribute msg
+placement p =
+    Attribute (\c -> { c | placement = p })
+
+
+-- VIEW
+
+
+{-| Render a themed tooltip. The positional arguments are the component
+id and the tooltip text. Takes a theme, id, tooltip text, message
+wrapper, configuration attributes, and component state.
+
+    Theme.Tooltip.view theme "help-tip" "Click to submit"
+        TooltipMsg
+        [ Theme.Tooltip.trigger (Html.text "Submit")
+        , Theme.Tooltip.placement Ui.Tooltip.Bottom
+        ]
+        model.tooltipState
+-}
+view : Theme -> String -> String -> (Tooltip.Msg -> msg) -> List (Attribute msg) -> Tooltip.State -> Html.Html msg
+view theme id tooltipText toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            [ Tooltip.simpleOnMsg toMsg
+            , Tooltip.simplePlacement config.placement
+            , Tooltip.simpleRenderTrigger (themedTrigger config)
+            , Tooltip.simpleRenderContent (themedContent theme tooltipText)
+            ]
+                ++ triggerAttr config
+    in
+    Tooltip.simple id tooltipText simpleAttrs state
+
+
+triggerAttr : Config msg -> List (Tooltip.SimpleAttribute msg)
+triggerAttr config =
+    case config.trigger of
+        Just html ->
+            [ Tooltip.simpleTrigger html ]
+
+        Nothing ->
+            []
+
+
+-- STYLES
+
+
+themedTrigger : Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger config htmlAttrs =
+    let
+        contentHtml =
+            case config.trigger of
+                Just html ->
+                    html
+
+                Nothing ->
+                    Html.text ""
+    in
+    Html.span (htmlAttrs ++ [ Attr.style "display" "inline-block" ]) [ contentHtml ]
+
+
+themedContent : Theme -> String -> List (Html.Attribute msg) -> Html.Html msg
+themedContent theme tooltipText htmlAttrs =
+    let
+        styles =
+            [ Attr.style "background-color" theme.colors.fg
+            , Attr.style "color" theme.colors.bg
+            , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
+            , Attr.style "border-radius" theme.radii.sm
+            , Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" theme.typography.sm
+            , Attr.style "line-height" theme.typography.lineHeightTight
+            , Attr.style "white-space" "nowrap"
+            , Attr.style "box-shadow" theme.shadows.sm
+            , Attr.style "z-index" "50"
+            , Attr.style "pointer-events" "none"
+            , Attr.style "position" "absolute"
+            ]
+    in
+    Html.div (htmlAttrs ++ styles) [ Html.text tooltipText ]

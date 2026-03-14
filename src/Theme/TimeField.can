@@ -1,0 +1,298 @@
+module Theme.TimeField exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , placeholder, disabled, required, label
+    , use24Hour
+    , htmlAttributes
+    )
+
+{-| Themed time input field. Renders a styled text input formatted for
+time entry with appropriate ARIA attributes.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Options
+@docs placeholder, disabled, required, label, use24Hour
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed time field. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , placeholderText : String
+    , isDisabled : Bool
+    , isRequired : Bool
+    , is24Hour : Bool
+    , labelText : Maybe String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , placeholderText = "HH:MM"
+    , isDisabled = False
+    , isRequired = False
+    , is24Hour = False
+    , labelText = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small time field. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small time field. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium time field. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large time field. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large time field. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- OPTIONS
+
+
+{-| Set the placeholder text. Defaults to "HH:MM". -}
+placeholder : String -> Attribute msg
+placeholder text =
+    Attribute (\c -> { c | placeholderText = text })
+
+
+{-| Mark the time field as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Mark the time field as required. -}
+required : Attribute msg
+required =
+    Attribute (\c -> { c | isRequired = True })
+
+
+{-| Set a visible label above the input. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+{-| Use 24-hour time format instead of 12-hour with AM/PM. -}
+use24Hour : Attribute msg
+use24Hour =
+    Attribute (\c -> { c | is24Hour = True })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the time field input. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed time field. Takes a theme, the current value string,
+and a list of attributes.
+
+    Theme.TimeField.view theme "14:30"
+        [ Theme.TimeField.label "Meeting time"
+        , Theme.TimeField.use24Hour
+        ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme value attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.label
+                        [ Attr.style "display" "block"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        , Attr.style "color" theme.colors.fg
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        inputElement =
+            Html.input
+                ([ Attr.type_ "time"
+                 , Attr.value value
+                 , Attr.placeholder config.placeholderText
+                 , Attr.disabled config.isDisabled
+                 , Attr.style "width" "100%"
+                 , Attr.style "padding" padding
+                 , Attr.style "font-size" fontSize
+                 , Attr.style "font-family" theme.typography.family
+                 , Attr.style "line-height" theme.typography.lineHeightNormal
+                 , Attr.style "color" theme.colors.fg
+                 , Attr.style "background-color" theme.colors.bg
+                 , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                 , Attr.style "border-radius" borderRadius
+                 , Attr.style "outline" "none"
+                 , Attr.style "transition" theme.transitions.fast
+                 , Attr.style "opacity"
+                    (if config.isDisabled then "0.5" else "1")
+                 , Attr.style "cursor"
+                    (if config.isDisabled then "not-allowed" else "text")
+                 , Attr.style "box-sizing" "border-box"
+                 , Attr.attribute "aria-required" (boolStr config.isRequired)
+                 ]
+                    ++ config.htmlAttrs
+                )
+                []
+    in
+    Html.div
+        [ Attr.style "display" "flex"
+        , Attr.style "flex-direction" "column"
+        , Attr.style "font-family" theme.typography.family
+        ]
+        (labelElement ++ [ inputElement ])
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.125rem 0.375rem"
+
+        Recipe.Sm ->
+            "0.25rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 0.75rem"
+
+        Recipe.Lg ->
+            "0.625rem 1rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.25rem"
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then
+        "true"
+    else
+        "false"

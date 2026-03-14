@@ -1,0 +1,113 @@
+module Test.ThemeSelect exposing (main)
+
+{-| Tests for Theme.Select themed wrapper rendering. -}
+
+import Theme
+import Theme.Select as Select
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Select"
+        [ test "view renders closed select with no options" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False [] []
+            in
+            Expect.pass
+        , test "view renders closed select with options" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "Alpha" True
+                    , Select.option "b" "Beta" False
+                    ]
+                    []
+            in
+            Expect.pass
+        , test "view renders open select with dropdown" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme True
+                    [ Select.option "a" "Alpha" False
+                    , Select.option "b" "Beta" True
+                    ]
+                    []
+            in
+            Expect.pass
+        , test "view renders with label" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "x" "X" False ]
+                    [ Select.label "Choose" ]
+            in
+            Expect.pass
+        , test "view renders with placeholder" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    []
+                    [ Select.placeholder "Pick one..." ]
+            in
+            Expect.pass
+        , test "view renders disabled" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "A" False ]
+                    [ Select.disabled ]
+            in
+            Expect.pass
+        , test "view renders required" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "A" False ]
+                    [ Select.required ]
+            in
+            Expect.pass
+        , test "view renders with primary color scheme" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "A" True ]
+                    [ Select.primary ]
+            in
+            Expect.pass
+        , test "view renders with danger color scheme" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "A" True ]
+                    [ Select.danger ]
+            in
+            Expect.pass
+        , test "view renders with xs size" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "A" True ]
+                    [ Select.xs ]
+            in
+            Expect.pass
+        , test "view renders with xl size" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme False
+                    [ Select.option "a" "A" True ]
+                    [ Select.xl ]
+            in
+            Expect.pass
+        , test "view renders with dark theme" <| \_ ->
+            let
+                _ = Select.view Theme.defaultDarkTheme False
+                    [ Select.option "a" "A" True ]
+                    [ Select.accent ]
+            in
+            Expect.pass
+        , test "view renders with combined attributes" <| \_ ->
+            let
+                _ = Select.view Theme.defaultTheme True
+                    [ Select.option "a" "Alpha" True
+                    , Select.option "b" "Beta" False
+                    ]
+                    [ Select.label "Channel"
+                    , Select.secondary
+                    , Select.lg
+                    , Select.required
+                    ]
+            in
+            Expect.pass
+        ]

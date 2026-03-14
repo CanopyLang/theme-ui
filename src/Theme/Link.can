@@ -1,0 +1,188 @@
+module Theme.Link exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , external
+    , htmlAttributes
+    )
+
+{-| Themed anchor link component. Renders a styled `<a>` element with
+optional external link attributes (target and rel).
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Behavior
+@docs external
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed link. -}
+type Attribute msg
+    = Attribute (LinkConfig msg -> LinkConfig msg)
+
+
+type alias LinkConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , isExternal : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : LinkConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , isExternal = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> LinkConfig msg -> LinkConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- BEHAVIOR
+
+
+{-| Open the link in a new tab with `target="_blank"` and
+`rel="noopener noreferrer"` for security. -}
+external : Attribute msg
+external =
+    Attribute (\c -> { c | isExternal = True })
+
+
+{-| Add raw HTML attributes to the anchor element. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed link. The first argument is the theme, the second
+is the link text, the third is the href URL, and the fourth is a list
+of attributes.
+
+    Theme.Link.view theme "Documentation" "https://example.com/docs"
+        [ Theme.Link.external
+        , Theme.Link.accent
+        ]
+-}
+view : Theme -> String -> String -> List (Attribute msg) -> Html.Html msg
+view theme text href attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        linkColor =
+            schemeColor theme config.colorScheme
+
+        externalAttrs =
+            if config.isExternal then
+                [ Attr.target "_blank"
+                , Attr.rel "noopener noreferrer"
+                ]
+            else
+                []
+    in
+    Html.a
+        ([ Attr.href href
+         , Attr.style "color" linkColor
+         , Attr.style "text-decoration" "underline"
+         , Attr.style "text-decoration-color" (linkColor ++ "66")
+         , Attr.style "text-underline-offset" "0.15em"
+         , Attr.style "font-family" "inherit"
+         , Attr.style "transition" theme.transitions.fast
+         ]
+            ++ externalAttrs
+            ++ config.htmlAttrs
+        )
+        [ Html.text text ]
+
+
+-- HELPERS
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.fgMuted
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

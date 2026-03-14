@@ -1,0 +1,196 @@
+module Theme.PinInput exposing
+    ( Attribute
+    , view
+    , length, masked, disabled, placeholder
+    , sm, md, lg
+    )
+
+{-| Themed PIN input wrapping `Ui.PinInput` with visual styling from
+the design system.
+
+Renders a row of single-character input fields for entering PIN or OTP
+codes, with themed borders, focus rings, and spacing.
+
+# View
+@docs view
+
+# Attributes
+@docs Attribute, length, masked, disabled, placeholder, sm, md, lg
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.PinInput as PinInput
+
+
+-- CONFIG
+
+
+type alias Config =
+    { length : Int
+    , masked : Bool
+    , disabled : Bool
+    , placeholder : String
+    , size : Recipe.Size
+    }
+
+
+defaultConfig : Config
+defaultConfig =
+    { length = 4
+    , masked = False
+    , disabled = False
+    , placeholder = ""
+    , size = Recipe.Md
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed PIN input. -}
+type Attribute msg
+    = Attribute (Config -> Config)
+
+
+{-| Set the number of PIN fields. -}
+length : Int -> Attribute msg
+length n =
+    Attribute (\c -> { c | length = n })
+
+
+{-| Enable masked (password) mode. -}
+masked : Attribute msg
+masked =
+    Attribute (\c -> { c | masked = True })
+
+
+{-| Disable the PIN input. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | disabled = True })
+
+
+{-| Set the placeholder character. -}
+placeholder : String -> Attribute msg
+placeholder p =
+    Attribute (\c -> { c | placeholder = p })
+
+
+{-| Small size. -}
+sm : Attribute msg
+sm = Attribute (\c -> { c | size = Recipe.Sm })
+
+{-| Medium size (default). -}
+md : Attribute msg
+md = Attribute (\c -> { c | size = Recipe.Md })
+
+{-| Large size. -}
+lg : Attribute msg
+lg = Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- VIEW
+
+
+{-| Render a themed PIN input. Takes a theme, unique id, accessible
+label, message wrapper, configuration attributes, and component
+state. -}
+view : Theme -> String -> String -> (PinInput.Msg -> msg) -> List (Attribute msg) -> PinInput.State -> Html.Html msg
+view theme id label toMsg attrs state =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            [ PinInput.simpleOnMsg toMsg
+            , PinInput.simpleLength config.length
+            , PinInput.simplePlaceholder config.placeholder
+            , PinInput.simpleRenderContainer (themedContainer theme config)
+            , PinInput.simpleRenderField (themedField theme config)
+            ]
+                ++ maskedAttr config
+                ++ disabledAttr config
+    in
+    PinInput.simple id label simpleAttrs state
+
+
+maskedAttr : Config -> List (PinInput.SimpleAttribute msg)
+maskedAttr config =
+    if config.masked then [ PinInput.simpleMasked ] else []
+
+
+disabledAttr : Config -> List (PinInput.SimpleAttribute msg)
+disabledAttr config =
+    if config.disabled then [ PinInput.simpleDisabled ] else []
+
+
+-- STYLES
+
+
+themedContainer : Theme -> Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedContainer theme config htmlAttrs children =
+    Html.div
+        (htmlAttrs ++
+            [ Attr.style "display" "flex"
+            , Attr.style "gap" theme.spacing.sm
+            , Attr.style "font-family" theme.typography.family
+            ])
+        children
+
+
+themedField : Theme -> Config -> Int -> { value : String, isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedField theme config _ fieldState htmlAttrs =
+    let
+        fieldSize = pinFieldSize config.size
+
+        borderColor =
+            if fieldState.isFocused then
+                theme.colors.primary
+            else
+                theme.colors.border
+
+        focusRing =
+            if fieldState.isFocused then
+                [ Attr.style "box-shadow" ("0 0 0 2px " ++ theme.colors.ring) ]
+            else
+                []
+
+        styles =
+            [ Attr.style "width" fieldSize
+            , Attr.style "height" fieldSize
+            , Attr.style "text-align" "center"
+            , Attr.style "font-family" theme.typography.familyMono
+            , Attr.style "font-size" (fontForSize theme config.size)
+            , Attr.style "font-weight" theme.typography.weightSemibold
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "background-color" theme.colors.bg
+            , Attr.style "border" (theme.borders.thin ++ " solid " ++ borderColor)
+            , Attr.style "border-radius" theme.radii.md
+            , Attr.style "outline" "none"
+            , Attr.style "transition" theme.transitions.fast
+            ]
+    in
+    Html.input (htmlAttrs ++ styles ++ focusRing) []
+
+
+pinFieldSize : Recipe.Size -> String
+pinFieldSize size =
+    case size of
+        Recipe.Xs -> "1.75rem"
+        Recipe.Sm -> "2rem"
+        Recipe.Md -> "2.5rem"
+        Recipe.Lg -> "3rem"
+        Recipe.Xl -> "3.5rem"
+
+
+fontForSize : Theme -> Recipe.Size -> String
+fontForSize theme size =
+    case size of
+        Recipe.Xs -> theme.typography.xs
+        Recipe.Sm -> theme.typography.sm
+        Recipe.Md -> theme.typography.md
+        Recipe.Lg -> theme.typography.lg
+        Recipe.Xl -> theme.typography.xl

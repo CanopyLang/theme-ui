@@ -1,0 +1,396 @@
+module Theme.Tabs exposing
+    ( Attribute, view
+    , Tab, tab
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , solid, outline, ghost, subtle
+    , htmlAttributes
+    )
+
+{-| Themed tab navigation component. Renders a row of tab triggers with
+a content panel for the active tab, styled with theme tokens.
+
+# View
+@docs Attribute, view
+
+# Tabs
+@docs Tab, tab
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Visual
+@docs solid, outline, ghost, subtle
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- TAB
+
+
+{-| Definition of a single tab with a label, active state, and content. -}
+type alias Tab msg =
+    { label : String
+    , isActive : Bool
+    , content : Html.Html msg
+    }
+
+
+{-| Create a tab definition.
+
+    tab "Settings" True (Html.text "Settings content")
+-}
+tab : String -> Bool -> Html.Html msg -> Tab msg
+tab label isActive content =
+    { label = label
+    , isActive = isActive
+    , content = content
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed tabs. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , visual : Recipe.Visual
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , visual = Recipe.Ghost
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small tabs. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small tabs. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium tabs. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large tabs. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large tabs. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- VISUAL
+
+
+{-| Solid visual treatment for the active tab. -}
+solid : Attribute msg
+solid =
+    Attribute (\c -> { c | visual = Recipe.Solid })
+
+
+{-| Outline visual treatment for the active tab. -}
+outline : Attribute msg
+outline =
+    Attribute (\c -> { c | visual = Recipe.Outline })
+
+
+{-| Ghost visual treatment with an underline indicator. This is the default. -}
+ghost : Attribute msg
+ghost =
+    Attribute (\c -> { c | visual = Recipe.Ghost })
+
+
+{-| Subtle visual treatment for the active tab. -}
+subtle : Attribute msg
+subtle =
+    Attribute (\c -> { c | visual = Recipe.Subtle })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the tabs container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render themed tabs. Takes a theme, a list of tab definitions, and a
+list of attributes.
+
+    Theme.Tabs.view theme
+        [ Tabs.tab "General" True generalContent
+        , Tabs.tab "Advanced" False advancedContent
+        ]
+        [ Tabs.primary ]
+-}
+view : Theme -> List (Tab msg) -> List (Attribute msg) -> Html.Html msg
+view theme tabs attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        accentFg =
+            schemeFgColor theme config.colorScheme
+
+        tabList =
+            Html.div
+                [ Attr.style "display" "flex"
+                , Attr.style "gap" "0"
+                , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                , Attr.attribute "role" "tablist"
+                ]
+                (List.indexedMap
+                    (\idx t ->
+                        let
+                            tabStyles =
+                                tabTriggerStyles theme config t.isActive accentColor accentFg padding fontSize
+                        in
+                        Html.button
+                            (tabStyles
+                                ++ [ Attr.attribute "role" "tab"
+                                   , Attr.attribute "aria-selected" (boolStr t.isActive)
+                                   , Attr.attribute "aria-controls" ("tabpanel-" ++ String.fromInt idx)
+                                   , Attr.tabindex (if t.isActive then 0 else -1)
+                                   ]
+                            )
+                            [ Html.text t.label ]
+                    )
+                    tabs
+                )
+
+        activePanel =
+            case List.filter .isActive tabs of
+                activeTab :: _ ->
+                    Html.div
+                        [ Attr.style "padding" padding
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-family" theme.typography.family
+                        , Attr.style "color" theme.colors.fg
+                        , Attr.attribute "role" "tabpanel"
+                        ]
+                        [ activeTab.content ]
+
+                [] ->
+                    Html.text ""
+    in
+    Html.div
+        ([ Attr.style "font-family" theme.typography.family
+         ]
+            ++ config.htmlAttrs
+        )
+        [ tabList, activePanel ]
+
+
+tabTriggerStyles : Theme -> Config msg -> Bool -> String -> String -> String -> String -> List (Html.Attribute msg)
+tabTriggerStyles theme config isActive accentColor accentFg padding fontSize =
+    let
+        baseStyles =
+            [ Attr.style "padding" padding
+            , Attr.style "font-size" fontSize
+            , Attr.style "font-family" "inherit"
+            , Attr.style "font-weight" theme.typography.weightMedium
+            , Attr.style "line-height" theme.typography.lineHeightTight
+            , Attr.style "cursor" "pointer"
+            , Attr.style "transition" theme.transitions.fast
+            , Attr.style "white-space" "nowrap"
+            , Attr.style "position" "relative"
+            , Attr.style "margin-bottom" ("-" ++ theme.borders.thin)
+            ]
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+    in
+    case config.visual of
+        Recipe.Ghost ->
+            baseStyles
+                ++ [ Attr.style "background" "none"
+                   , Attr.style "border" "none"
+                   , Attr.style "border-bottom"
+                        (if isActive then
+                            theme.borders.normal ++ " solid " ++ accentColor
+                         else
+                            theme.borders.normal ++ " solid transparent"
+                        )
+                   , Attr.style "color"
+                        (if isActive then accentColor else theme.colors.fgMuted)
+                   ]
+
+        Recipe.Solid ->
+            baseStyles
+                ++ [ Attr.style "border" "none"
+                   , Attr.style "border-radius" (borderRadius ++ " " ++ borderRadius ++ " 0 0")
+                   , Attr.style "background-color"
+                        (if isActive then accentColor else "transparent")
+                   , Attr.style "color"
+                        (if isActive then accentFg else theme.colors.fgMuted)
+                   ]
+
+        Recipe.Outline ->
+            baseStyles
+                ++ [ Attr.style "background" "none"
+                   , Attr.style "border"
+                        (theme.borders.thin ++ " solid "
+                            ++ (if isActive then accentColor else "transparent")
+                        )
+                   , Attr.style "border-bottom"
+                        (if isActive then
+                            theme.borders.thin ++ " solid " ++ theme.colors.bg
+                         else
+                            "none"
+                        )
+                   , Attr.style "border-radius" (borderRadius ++ " " ++ borderRadius ++ " 0 0")
+                   , Attr.style "color"
+                        (if isActive then accentColor else theme.colors.fgMuted)
+                   ]
+
+        Recipe.Subtle ->
+            baseStyles
+                ++ [ Attr.style "border" "none"
+                   , Attr.style "border-radius" (borderRadius ++ " " ++ borderRadius ++ " 0 0")
+                   , Attr.style "background-color"
+                        (if isActive then accentColor ++ "1a" else "transparent")
+                   , Attr.style "color"
+                        (if isActive then accentColor else theme.colors.fgMuted)
+                   ]
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs -> "0.25rem 0.5rem"
+        Recipe.Sm -> "0.375rem 0.75rem"
+        Recipe.Md -> "0.5rem 1rem"
+        Recipe.Lg -> "0.625rem 1.25rem"
+        Recipe.Xl -> "0.75rem 1.5rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primary
+        Recipe.Secondary -> theme.colors.secondary
+        Recipe.Accent -> theme.colors.accent
+        Recipe.Neutral -> theme.colors.neutral
+        Recipe.Success -> theme.colors.success
+        Recipe.Warning -> theme.colors.warning
+        Recipe.Danger -> theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primaryFg
+        Recipe.Secondary -> theme.colors.secondaryFg
+        Recipe.Accent -> theme.colors.accentFg
+        Recipe.Neutral -> theme.colors.neutralFg
+        Recipe.Success -> theme.colors.successFg
+        Recipe.Warning -> theme.colors.warningFg
+        Recipe.Danger -> theme.colors.dangerFg
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then "true" else "false"

@@ -1,0 +1,301 @@
+module Theme.Meter exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , xs, sm, md
+    , min, max, low, high
+    , htmlAttributes
+    )
+
+{-| Themed meter component for displaying a value within a known range.
+Renders a styled container with a filled bar and correct ARIA meter
+attributes.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs xs, sm, md
+
+# Range
+@docs min, max, low, high
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed meter. -}
+type Attribute msg
+    = Attribute (MeterConfig msg -> MeterConfig msg)
+
+
+type alias MeterConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , minVal : Float
+    , maxVal : Float
+    , lowVal : Maybe Float
+    , highVal : Maybe Float
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : MeterConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , minVal = 0
+    , maxVal = 100
+    , lowVal = Nothing
+    , highVal = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> MeterConfig msg -> MeterConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Extra-small meter bar height. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small meter bar height. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium meter bar height. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+-- RANGE
+
+
+{-| Set the minimum value of the meter range. Defaults to 0. -}
+min : Float -> Attribute msg
+min val =
+    Attribute (\c -> { c | minVal = val })
+
+
+{-| Set the maximum value of the meter range. Defaults to 100. -}
+max : Float -> Attribute msg
+max val =
+    Attribute (\c -> { c | maxVal = val })
+
+
+{-| Set the low boundary. Values below this are considered low. -}
+low : Float -> Attribute msg
+low val =
+    Attribute (\c -> { c | lowVal = Just val })
+
+
+{-| Set the high boundary. Values above this are considered high. -}
+high : Float -> Attribute msg
+high val =
+    Attribute (\c -> { c | highVal = Just val })
+
+
+{-| Add raw HTML attributes to the meter container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed meter. The first argument is the theme, the second
+is the element ID, the third is the accessible label, the fourth is
+the current value, and the fifth is a list of attributes.
+
+    Theme.Meter.view theme "disk-usage" "Disk Usage" 75
+        [ Theme.Meter.max 100
+        , Theme.Meter.high 90
+        , Theme.Meter.warning
+        ]
+-}
+view : Theme -> String -> String -> Float -> List (Attribute msg) -> Html.Html msg
+view theme id label value attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        range =
+            config.maxVal - config.minVal
+
+        clampedValue =
+            Basics.max config.minVal (Basics.min config.maxVal value)
+
+        percentage =
+            if range == 0 then
+                0
+            else
+                ((clampedValue - config.minVal) / range) * 100
+
+        barHeight =
+            sizeToHeight config.size
+
+        fillColor =
+            schemeColor theme config.colorScheme
+
+        optionalAttr name maybeVal =
+            case maybeVal of
+                Just v ->
+                    [ Attr.attribute name (String.fromFloat v) ]
+
+                Nothing ->
+                    []
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "gap" theme.spacing.xs
+         , Attr.style "font-family" "inherit"
+         ]
+            ++ config.htmlAttrs
+        )
+        [ Html.span
+            [ Attr.id (id ++ "-label")
+            , Attr.style "font-size" theme.typography.sm
+            , Attr.style "color" theme.colors.fg
+            ]
+            [ Html.text label ]
+        , Html.div
+            ([ Attr.attribute "role" "meter"
+             , Attr.id id
+             , Attr.attribute "aria-valuenow" (String.fromFloat clampedValue)
+             , Attr.attribute "aria-valuemin" (String.fromFloat config.minVal)
+             , Attr.attribute "aria-valuemax" (String.fromFloat config.maxVal)
+             , Attr.attribute "aria-labelledby" (id ++ "-label")
+             , Attr.style "width" "100%"
+             , Attr.style "height" barHeight
+             , Attr.style "background-color" theme.colors.bgMuted
+             , Attr.style "border-radius" theme.radii.full
+             , Attr.style "overflow" "hidden"
+             ]
+                ++ optionalAttr "aria-valuelow" config.lowVal
+                ++ optionalAttr "aria-valuehigh" config.highVal
+            )
+            [ Html.div
+                [ Attr.style "width" (String.fromFloat percentage ++ "%")
+                , Attr.style "height" "100%"
+                , Attr.style "background-color" fillColor
+                , Attr.style "border-radius" theme.radii.full
+                , Attr.style "transition" theme.transitions.normal
+                ]
+                []
+            ]
+        ]
+
+
+-- HELPERS
+
+
+sizeToHeight : Recipe.Size -> String
+sizeToHeight size =
+    case size of
+        Recipe.Xs ->
+            "0.25rem"
+
+        Recipe.Sm ->
+            "0.5rem"
+
+        Recipe.Md ->
+            "0.75rem"
+
+        Recipe.Lg ->
+            "0.75rem"
+
+        Recipe.Xl ->
+            "0.75rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

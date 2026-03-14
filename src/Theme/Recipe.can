@@ -1,0 +1,211 @@
+module Theme.Recipe exposing
+    ( Size(..), Visual(..), ColorScheme(..)
+    , sizeClass, visualClass, colorSchemeClass
+    , sizeToSpacing, sizeToFont, sizeToRadius
+    )
+
+{-| Shared variant types and mapping functions used across themed
+components.
+
+Every themed component accepts a `Size`, `Visual` style, and
+`ColorScheme`. This module provides the canonical types and converts
+them to CSS class names or CSS custom property references so that
+individual component modules stay focused on structure.
+
+# Types
+@docs Size, Visual, ColorScheme
+
+# Class Name Helpers
+@docs sizeClass, visualClass, colorSchemeClass
+
+# Token Mapping
+@docs sizeToSpacing, sizeToFont, sizeToRadius
+-}
+
+import Theme
+
+
+-- TYPES
+
+
+{-| Component size from extra-small to extra-large. Components use this
+to select matching spacing, font, and radius tokens. -}
+type Size
+    = Xs
+    | Sm
+    | Md
+    | Lg
+    | Xl
+
+
+{-| Visual treatment that controls how color is applied. `Solid` fills
+the background, `Outline` shows a border only, `Ghost` has no background
+or border, and `Subtle` uses a muted background tint. -}
+type Visual
+    = Solid
+    | Outline
+    | Ghost
+    | Subtle
+
+
+{-| Semantic color scheme that maps to a pair of color tokens (base and
+foreground). Components use this to pick the right colors from the
+theme. -}
+type ColorScheme
+    = Primary
+    | Secondary
+    | Accent
+    | Neutral
+    | Success
+    | Warning
+    | Danger
+
+
+-- CLASS NAME HELPERS
+
+
+{-| Convert a `Size` to a CSS class name fragment.
+
+    sizeClass Md == "size-md"
+-}
+sizeClass : Size -> String
+sizeClass size =
+    case size of
+        Xs ->
+            "size-xs"
+
+        Sm ->
+            "size-sm"
+
+        Md ->
+            "size-md"
+
+        Lg ->
+            "size-lg"
+
+        Xl ->
+            "size-xl"
+
+
+{-| Convert a `Visual` to a CSS class name fragment.
+
+    visualClass Solid == "visual-solid"
+-}
+visualClass : Visual -> String
+visualClass visual =
+    case visual of
+        Solid ->
+            "visual-solid"
+
+        Outline ->
+            "visual-outline"
+
+        Ghost ->
+            "visual-ghost"
+
+        Subtle ->
+            "visual-subtle"
+
+
+{-| Convert a `ColorScheme` to a CSS class name fragment.
+
+    colorSchemeClass Primary == "color-primary"
+-}
+colorSchemeClass : ColorScheme -> String
+colorSchemeClass scheme =
+    case scheme of
+        Primary ->
+            "color-primary"
+
+        Secondary ->
+            "color-secondary"
+
+        Accent ->
+            "color-accent"
+
+        Neutral ->
+            "color-neutral"
+
+        Success ->
+            "color-success"
+
+        Warning ->
+            "color-warning"
+
+        Danger ->
+            "color-danger"
+
+
+-- TOKEN MAPPING
+
+
+{-| Map a `Size` to the corresponding spacing CSS custom property
+reference. Components use this for padding and gap values.
+
+    sizeToSpacing Sm == "var(--theme-spacing-sm)"
+-}
+sizeToSpacing : Size -> String
+sizeToSpacing size =
+    case size of
+        Xs ->
+            Theme.cssVar "spacing-xs"
+
+        Sm ->
+            Theme.cssVar "spacing-sm"
+
+        Md ->
+            Theme.cssVar "spacing-md"
+
+        Lg ->
+            Theme.cssVar "spacing-lg"
+
+        Xl ->
+            Theme.cssVar "spacing-xl"
+
+
+{-| Map a `Size` to the corresponding font-size CSS custom property
+reference.
+
+    sizeToFont Md == "var(--theme-font-md)"
+-}
+sizeToFont : Size -> String
+sizeToFont size =
+    case size of
+        Xs ->
+            Theme.cssVar "font-xs"
+
+        Sm ->
+            Theme.cssVar "font-sm"
+
+        Md ->
+            Theme.cssVar "font-md"
+
+        Lg ->
+            Theme.cssVar "font-lg"
+
+        Xl ->
+            Theme.cssVar "font-xl"
+
+
+{-| Map a `Size` to the corresponding border-radius CSS custom property
+reference.
+
+    sizeToRadius Lg == "var(--theme-radius-lg)"
+-}
+sizeToRadius : Size -> String
+sizeToRadius size =
+    case size of
+        Xs ->
+            Theme.cssVar "radius-sm"
+
+        Sm ->
+            Theme.cssVar "radius-sm"
+
+        Md ->
+            Theme.cssVar "radius-md"
+
+        Lg ->
+            Theme.cssVar "radius-lg"
+
+        Xl ->
+            Theme.cssVar "radius-xl"

@@ -1,0 +1,192 @@
+module Test.Tokens exposing (main)
+
+import Theme.Tokens as Tokens
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Tokens"
+        [ colorScaleTests
+        , spacingScaleTests
+        , radiusScaleTests
+        , fontScaleTests
+        , shadowScaleTests
+        , borderScaleTests
+        , transitionScaleTests
+        ]
+
+
+colorScaleTests : Test
+colorScaleTests =
+    describe "defaultColorScale"
+        [ test "bg is a valid hex color" <| \_ ->
+            Expect.true "bg should start with #"
+                (String.startsWith "#" Tokens.defaultColorScale.bg)
+        , test "fg is a valid hex color" <| \_ ->
+            Expect.true "fg should start with #"
+                (String.startsWith "#" Tokens.defaultColorScale.fg)
+        , test "primary is a valid hex color" <| \_ ->
+            Expect.true "primary should start with #"
+                (String.startsWith "#" Tokens.defaultColorScale.primary)
+        , test "primaryFg is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.primaryFg ""
+        , test "secondary is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.secondary ""
+        , test "accent is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.accent ""
+        , test "success is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.success ""
+        , test "warning is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.warning ""
+        , test "danger is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.danger ""
+        , test "neutral is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.neutral ""
+        , test "bgSubtle is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.bgSubtle ""
+        , test "bgMuted is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.bgMuted ""
+        , test "fgMuted is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.fgMuted ""
+        , test "border is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.border ""
+        , test "borderHover is non-empty" <| \_ ->
+            Expect.notEqual Tokens.defaultColorScale.borderHover ""
+        , test "ring contains rgba" <| \_ ->
+            Expect.true "ring should contain rgba"
+                (String.contains "rgba" Tokens.defaultColorScale.ring)
+        ]
+
+
+spacingScaleTests : Test
+spacingScaleTests =
+    describe "defaultSpacingScale"
+        [ test "xs contains rem" <| \_ ->
+            Expect.true "xs spacing has rem"
+                (String.contains "rem" Tokens.defaultSpacingScale.xs)
+        , test "sm contains rem" <| \_ ->
+            Expect.true "sm spacing has rem"
+                (String.contains "rem" Tokens.defaultSpacingScale.sm)
+        , test "md contains rem" <| \_ ->
+            Expect.true "md spacing has rem"
+                (String.contains "rem" Tokens.defaultSpacingScale.md)
+        , test "lg contains rem" <| \_ ->
+            Expect.true "lg spacing has rem"
+                (String.contains "rem" Tokens.defaultSpacingScale.lg)
+        , test "xl contains rem" <| \_ ->
+            Expect.true "xl spacing has rem"
+                (String.contains "rem" Tokens.defaultSpacingScale.xl)
+        , test "xxl contains rem" <| \_ ->
+            Expect.true "xxl spacing has rem"
+                (String.contains "rem" Tokens.defaultSpacingScale.xxl)
+        ]
+
+
+radiusScaleTests : Test
+radiusScaleTests =
+    describe "defaultRadiusScale"
+        [ test "none is zero" <| \_ ->
+            Expect.equal Tokens.defaultRadiusScale.none "0"
+        , test "sm contains rem" <| \_ ->
+            Expect.true "sm radius has rem"
+                (String.contains "rem" Tokens.defaultRadiusScale.sm)
+        , test "md contains rem" <| \_ ->
+            Expect.true "md radius has rem"
+                (String.contains "rem" Tokens.defaultRadiusScale.md)
+        , test "full is large px for pill shape" <| \_ ->
+            Expect.true "full radius should contain px"
+                (String.contains "px" Tokens.defaultRadiusScale.full)
+        ]
+
+
+fontScaleTests : Test
+fontScaleTests =
+    describe "defaultFontScale"
+        [ test "family contains sans-serif" <| \_ ->
+            Expect.true "family contains sans-serif"
+                (String.contains "sans-serif" Tokens.defaultFontScale.family)
+        , test "familyMono contains monospace" <| \_ ->
+            Expect.true "familyMono contains monospace"
+                (String.contains "monospace" Tokens.defaultFontScale.familyMono)
+        , test "xs font size contains rem" <| \_ ->
+            Expect.true "xs font has rem"
+                (String.contains "rem" Tokens.defaultFontScale.xs)
+        , test "md font size is 1rem" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.md "1rem"
+        , test "weightNormal is 400" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.weightNormal "400"
+        , test "weightMedium is 500" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.weightMedium "500"
+        , test "weightSemibold is 600" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.weightSemibold "600"
+        , test "weightBold is 700" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.weightBold "700"
+        , test "lineHeightNormal is 1.5" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.lineHeightNormal "1.5"
+        , test "lineHeightTight is 1.25" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.lineHeightTight "1.25"
+        , test "lineHeightRelaxed is 1.75" <| \_ ->
+            Expect.equal Tokens.defaultFontScale.lineHeightRelaxed "1.75"
+        ]
+
+
+shadowScaleTests : Test
+shadowScaleTests =
+    describe "defaultShadowScale"
+        [ test "none is none" <| \_ ->
+            Expect.equal Tokens.defaultShadowScale.none "none"
+        , test "sm contains rgba" <| \_ ->
+            Expect.true "sm shadow has rgba"
+                (String.contains "rgba" Tokens.defaultShadowScale.sm)
+        , test "md contains rgba" <| \_ ->
+            Expect.true "md shadow has rgba"
+                (String.contains "rgba" Tokens.defaultShadowScale.md)
+        , test "lg contains rgba" <| \_ ->
+            Expect.true "lg shadow has rgba"
+                (String.contains "rgba" Tokens.defaultShadowScale.lg)
+        , test "xl contains rgba" <| \_ ->
+            Expect.true "xl shadow has rgba"
+                (String.contains "rgba" Tokens.defaultShadowScale.xl)
+        ]
+
+
+borderScaleTests : Test
+borderScaleTests =
+    describe "defaultBorderScale"
+        [ test "none is zero" <| \_ ->
+            Expect.equal Tokens.defaultBorderScale.none "0"
+        , test "thin is 1px" <| \_ ->
+            Expect.equal Tokens.defaultBorderScale.thin "1px"
+        , test "normal is 2px" <| \_ ->
+            Expect.equal Tokens.defaultBorderScale.normal "2px"
+        , test "thick is 3px" <| \_ ->
+            Expect.equal Tokens.defaultBorderScale.thick "3px"
+        ]
+
+
+transitionScaleTests : Test
+transitionScaleTests =
+    describe "defaultTransitionScale"
+        [ test "none is none" <| \_ ->
+            Expect.equal Tokens.defaultTransitionScale.none "none"
+        , test "fast contains ease-in-out" <| \_ ->
+            Expect.true "fast transition has easing"
+                (String.contains "ease-in-out" Tokens.defaultTransitionScale.fast)
+        , test "normal contains ease-in-out" <| \_ ->
+            Expect.true "normal transition has easing"
+                (String.contains "ease-in-out" Tokens.defaultTransitionScale.normal)
+        , test "slow contains ease-in-out" <| \_ ->
+            Expect.true "slow transition has easing"
+                (String.contains "ease-in-out" Tokens.defaultTransitionScale.slow)
+        , test "fast contains 150ms" <| \_ ->
+            Expect.true "fast is 150ms"
+                (String.contains "150ms" Tokens.defaultTransitionScale.fast)
+        , test "normal contains 200ms" <| \_ ->
+            Expect.true "normal is 200ms"
+                (String.contains "200ms" Tokens.defaultTransitionScale.normal)
+        , test "slow contains 300ms" <| \_ ->
+            Expect.true "slow is 300ms"
+                (String.contains "300ms" Tokens.defaultTransitionScale.slow)
+        ]

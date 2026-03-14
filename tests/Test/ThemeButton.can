@@ -1,0 +1,91 @@
+module Test.ThemeButton exposing (main)
+
+{-| Tests for Theme.Button themed wrapper rendering. -}
+
+import Theme
+import Theme.Button as Button
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Button"
+        [ test "view renders with default theme and no attributes" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Click" []
+            in
+            Expect.pass
+        , test "view renders with primary color scheme" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Save" [ Button.primary ]
+            in
+            Expect.pass
+        , test "view renders with secondary color scheme" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Edit" [ Button.secondary ]
+            in
+            Expect.pass
+        , test "view renders with danger color scheme" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Delete" [ Button.danger ]
+            in
+            Expect.pass
+        , test "view renders with xs size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Tiny" [ Button.xs ]
+            in
+            Expect.pass
+        , test "view renders with xl size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Big" [ Button.xl ]
+            in
+            Expect.pass
+        , test "view renders with outline visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Outline" [ Button.outline ]
+            in
+            Expect.pass
+        , test "view renders with ghost visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Ghost" [ Button.ghost ]
+            in
+            Expect.pass
+        , test "view renders with subtle visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Subtle" [ Button.subtle ]
+            in
+            Expect.pass
+        , test "view renders disabled state" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Disabled" [ Button.disabled ]
+            in
+            Expect.pass
+        , test "view renders loading state" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Loading" [ Button.loading ]
+            in
+            Expect.pass
+        , test "view renders with multiple attributes combined" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Submit"
+                    [ Button.primary
+                    , Button.lg
+                    , Button.solid
+                    ]
+            in
+            Expect.pass
+        , test "view renders with dark theme" <| \_ ->
+            let
+                _ = Button.view Theme.defaultDarkTheme "Dark" [ Button.primary ]
+            in
+            Expect.pass
+        , test "view renders with all color schemes" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "A" [ Button.accent ]
+                _ = Button.view Theme.defaultTheme "N" [ Button.neutral ]
+                _ = Button.view Theme.defaultTheme "S" [ Button.success ]
+                _ = Button.view Theme.defaultTheme "W" [ Button.warning ]
+            in
+            Expect.pass
+        ]

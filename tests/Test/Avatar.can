@@ -1,0 +1,134 @@
+module Test.Avatar exposing (main)
+
+import Theme
+import Theme.Avatar as Avatar
+import Html
+import Html.Attributes
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Avatar"
+        [ renderTests
+        , sizeTests
+        , contentTests
+        , combinedTests
+        ]
+
+
+renderTests : Test
+renderTests =
+    describe "view"
+        [ test "renders initials fallback with default theme" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "Jane Doe" []
+            in
+            Expect.pass
+        , test "renders with dark theme" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultDarkTheme "John Smith" []
+            in
+            Expect.pass
+        , test "renders with empty name" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "" []
+            in
+            Expect.pass
+        , test "renders with single character name" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "A" []
+            in
+            Expect.pass
+        ]
+
+
+sizeTests : Test
+sizeTests =
+    describe "sizes"
+        [ test "xs size" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "User" [ Avatar.xs ]
+            in
+            Expect.pass
+        , test "sm size" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "User" [ Avatar.sm ]
+            in
+            Expect.pass
+        , test "md size" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "User" [ Avatar.md ]
+            in
+            Expect.pass
+        , test "lg size" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "User" [ Avatar.lg ]
+            in
+            Expect.pass
+        , test "xl size" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "User" [ Avatar.xl ]
+            in
+            Expect.pass
+        ]
+
+
+contentTests : Test
+contentTests =
+    describe "content modifiers"
+        [ test "with image src" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "Jane Doe"
+                        [ Avatar.src "/images/jane.jpg" ]
+            in
+            Expect.pass
+        , test "with fallback text override" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "Jane Doe"
+                        [ Avatar.fallback "JD" ]
+            in
+            Expect.pass
+        , test "with html attributes" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "User"
+                        [ Avatar.htmlAttributes
+                            [ Html.Attributes.class "avatar-extra" ]
+                        ]
+            in
+            Expect.pass
+        ]
+
+
+combinedTests : Test
+combinedTests =
+    describe "combined attributes"
+        [ test "large avatar with image" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "Jane Doe"
+                        [ Avatar.src "/images/jane.jpg"
+                        , Avatar.lg
+                        ]
+            in
+            Expect.pass
+        , test "small avatar with fallback and html attrs" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultDarkTheme "John"
+                        [ Avatar.sm
+                        , Avatar.fallback "JS"
+                        , Avatar.htmlAttributes
+                            [ Html.Attributes.id "user-avatar" ]
+                        ]
+            in
+            Expect.pass
+        , test "xl avatar with src and fallback" <| \_ ->
+            let
+                _ = Avatar.view Theme.defaultTheme "Admin"
+                        [ Avatar.xl
+                        , Avatar.src "/admin.png"
+                        , Avatar.fallback "AD"
+                        ]
+            in
+            Expect.pass
+        ]

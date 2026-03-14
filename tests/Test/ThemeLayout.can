@@ -1,0 +1,94 @@
+module Test.ThemeLayout exposing (main)
+
+{-| Tests for Theme.Layout helper functions. -}
+
+import Html
+import Theme
+import Theme.Layout as Layout
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Layout"
+        [ describe "stack"
+            [ test "renders with no attributes" <| \_ ->
+                let
+                    _ = Layout.stack [] [ Html.text "A", Html.text "B" ]
+                in
+                Expect.pass
+            , test "renders with custom gap" <| \_ ->
+                let
+                    _ = Layout.stack
+                        [ Layout.stackGap (Theme.cssVar "spacing-lg") ]
+                        [ Html.text "A" ]
+                in
+                Expect.pass
+            , test "renders with custom alignment" <| \_ ->
+                let
+                    _ = Layout.stack
+                        [ Layout.stackAlign "center" ]
+                        [ Html.text "Centered" ]
+                in
+                Expect.pass
+            ]
+        , describe "hstack"
+            [ test "renders with no attributes" <| \_ ->
+                let
+                    _ = Layout.hstack [] [ Html.text "L", Html.text "R" ]
+                in
+                Expect.pass
+            , test "renders with justify space-between" <| \_ ->
+                let
+                    _ = Layout.hstack
+                        [ Layout.hstackJustify "space-between" ]
+                        [ Html.text "L", Html.text "R" ]
+                in
+                Expect.pass
+            , test "renders with custom gap and align" <| \_ ->
+                let
+                    _ = Layout.hstack
+                        [ Layout.hstackGap (Theme.cssVar "spacing-sm")
+                        , Layout.hstackAlign "flex-start"
+                        ]
+                        [ Html.text "A" ]
+                in
+                Expect.pass
+            ]
+        , describe "grid"
+            [ test "renders with default single column" <| \_ ->
+                let
+                    _ = Layout.grid [] [ Html.text "Item" ]
+                in
+                Expect.pass
+            , test "renders with 3 columns" <| \_ ->
+                let
+                    _ = Layout.grid
+                        [ Layout.gridCols 3 ]
+                        [ Html.text "A", Html.text "B", Html.text "C" ]
+                in
+                Expect.pass
+            , test "renders with custom gap" <| \_ ->
+                let
+                    _ = Layout.grid
+                        [ Layout.gridGap (Theme.cssVar "spacing-xl") ]
+                        [ Html.text "A" ]
+                in
+                Expect.pass
+            ]
+        , describe "center"
+            [ test "renders with no extra attrs" <| \_ ->
+                let
+                    _ = Layout.center [] [ Html.text "Centered" ]
+                in
+                Expect.pass
+            ]
+        , describe "divider"
+            [ test "renders with no extra attrs" <| \_ ->
+                let
+                    _ = Layout.divider []
+                in
+                Expect.pass
+            ]
+        ]

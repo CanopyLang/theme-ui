@@ -1,0 +1,384 @@
+module Theme.Disclosure exposing
+    ( Attribute, view
+    , primary, secondary, accent, neutral, success, warning, danger
+    , sm, md, lg
+    , disabled, content
+    , htmlAttributes
+    , init, update, isExpanded, expand, collapse, toggle
+    , State, Msg, OutMsg
+    )
+
+{-| Themed disclosure widget wrapping `Ui.Disclosure`. Renders a styled
+trigger button with a rotating chevron indicator and a collapsible
+content region with correct ARIA attributes and keyboard support.
+
+State management is delegated to `Ui.Disclosure`. This module re-exports
+`State`, `Msg`, `OutMsg`, `init`, `update`, `isExpanded`, `expand`,
+`collapse`, and `toggle` so that consumers only need to import
+`Theme.Disclosure`.
+
+# View
+@docs Attribute, view
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Size
+@docs sm, md, lg
+
+# Content and State
+@docs disabled, content
+
+# HTML
+@docs htmlAttributes
+
+# TEA (delegated to Ui.Disclosure)
+@docs State, Msg, OutMsg, init, update, isExpanded, expand, collapse, toggle
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.Disclosure
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque disclosure state. See `Ui.Disclosure.State`. -}
+type alias State =
+    Ui.Disclosure.State
+
+
+{-| Disclosure messages. See `Ui.Disclosure.Msg`. -}
+type alias Msg =
+    Ui.Disclosure.Msg
+
+
+{-| Outgoing messages. See `Ui.Disclosure.OutMsg`. -}
+type alias OutMsg =
+    Ui.Disclosure.OutMsg
+
+
+{-| Initialize disclosure state.
+
+    Theme.Disclosure.init { expanded = False }
+-}
+init : { expanded : Bool } -> State
+init =
+    Ui.Disclosure.init
+
+
+{-| Process a disclosure message. Returns updated state and an optional
+`OutMsg` when the expanded state changes. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Disclosure.update
+
+
+{-| Query whether the disclosure content is currently visible. -}
+isExpanded : State -> Bool
+isExpanded =
+    Ui.Disclosure.isExpanded
+
+
+{-| Programmatically expand the disclosure content. -}
+expand : State -> State
+expand =
+    Ui.Disclosure.expand
+
+
+{-| Programmatically collapse the disclosure content. -}
+collapse : State -> State
+collapse =
+    Ui.Disclosure.collapse
+
+
+{-| Flip the expanded state programmatically. -}
+toggle : State -> State
+toggle =
+    Ui.Disclosure.toggle
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed disclosure. -}
+type Attribute msg
+    = Attribute (DisclosureConfig msg -> DisclosureConfig msg)
+
+
+type alias DisclosureConfig msg =
+    { colorScheme : Recipe.ColorScheme
+    , size : Recipe.Size
+    , isDisabled : Bool
+    , contentHtml : Html.Html msg
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : DisclosureConfig msg
+defaultConfig =
+    { colorScheme = Recipe.Primary
+    , size = Recipe.Md
+    , isDisabled = False
+    , contentHtml = Html.text ""
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> DisclosureConfig msg -> DisclosureConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme for the trigger. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme for the trigger. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme for the trigger. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme for the trigger. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme for the trigger. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme for the trigger. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme for the trigger. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- SIZE
+
+
+{-| Small disclosure size. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium disclosure size. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large disclosure size. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+-- STATE AND CONTENT
+
+
+{-| Mark the disclosure as disabled. The trigger will not respond to
+interaction. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Set the content to reveal when the disclosure is expanded.
+
+    Theme.Disclosure.content (Html.text "Details here")
+-}
+content : Html.Html msg -> Attribute msg
+content html =
+    Attribute (\c -> { c | contentHtml = html })
+
+
+{-| Add raw HTML attributes to the disclosure container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed disclosure. The first argument is the theme, the
+second is the trigger label, the third is the message wrapper, the
+fourth is a list of attributes, and the fifth is the component state.
+
+    Theme.Disclosure.view theme "Show details" DisclosureMsg
+        [ Theme.Disclosure.content (Html.p [] [ Html.text "Details" ])
+        ]
+        model.disclosureState
+-}
+view : Theme -> String -> (Ui.Disclosure.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view theme label toMsg attrs state =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        expanded =
+            Ui.Disclosure.isExpanded state
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        triggerColor =
+            schemeColor theme config.colorScheme
+
+        chevron =
+            if expanded then
+                "\u{25BC}"
+            else
+                "\u{25B6}"
+    in
+    Ui.Disclosure.simple label
+        [ Ui.Disclosure.simpleTriggerLabel label
+        , Ui.Disclosure.simpleContent config.contentHtml
+        , Ui.Disclosure.simpleOnMsg toMsg
+        , Ui.Disclosure.simpleRenderTrigger
+            (\expandedState triggerAttrs ->
+                Html.button
+                    (triggerAttrs
+                        ++ [ Attr.style "display" "flex"
+                           , Attr.style "align-items" "center"
+                           , Attr.style "gap" theme.spacing.sm
+                           , Attr.style "background" "none"
+                           , Attr.style "border" "none"
+                           , Attr.style "padding" (paddingForSize config.size)
+                           , Attr.style "font-size" fontSize
+                           , Attr.style "font-family" "inherit"
+                           , Attr.style "font-weight" theme.typography.weightMedium
+                           , Attr.style "color" triggerColor
+                           , Attr.style "cursor"
+                                (if config.isDisabled then
+                                    "not-allowed"
+                                 else
+                                    "pointer"
+                                )
+                           , Attr.style "opacity"
+                                (if config.isDisabled then
+                                    "0.5"
+                                 else
+                                    "1"
+                                )
+                           , Attr.style "transition" theme.transitions.normal
+                           , Attr.style "width" "100%"
+                           , Attr.style "text-align" "left"
+                           ]
+                        ++ config.htmlAttrs
+                    )
+                    [ Html.span
+                        [ Attr.style "font-size" "0.65em"
+                        , Attr.style "transition" theme.transitions.fast
+                        ]
+                        [ Html.text chevron ]
+                    , Html.text label
+                    ]
+            )
+        , Ui.Disclosure.simpleRenderContent
+            (\contentAttrs ->
+                Html.div
+                    (contentAttrs
+                        ++ [ Attr.style "padding" (contentPadding config.size)
+                           , Attr.style "font-size" fontSize
+                           , Attr.style "font-family" "inherit"
+                           , Attr.style "color" theme.colors.fg
+                           , Attr.style "line-height" theme.typography.lineHeightNormal
+                           ]
+                    )
+                    [ config.contentHtml ]
+            )
+        ]
+        state
+
+
+-- HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.25rem 0.5rem"
+
+        Recipe.Sm ->
+            "0.375rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 0.75rem"
+
+        Recipe.Lg ->
+            "0.625rem 1rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.25rem"
+
+
+contentPadding : Recipe.Size -> String
+contentPadding size =
+    case size of
+        Recipe.Xs ->
+            "0.25rem 0.5rem 0.25rem 1.5rem"
+
+        Recipe.Sm ->
+            "0.375rem 0.625rem 0.375rem 1.75rem"
+
+        Recipe.Md ->
+            "0.5rem 0.75rem 0.5rem 2rem"
+
+        Recipe.Lg ->
+            "0.625rem 1rem 0.625rem 2.25rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.25rem 0.75rem 2.5rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.fg
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

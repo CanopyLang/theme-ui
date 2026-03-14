@@ -1,0 +1,287 @@
+module Theme.Alert exposing
+    ( Attribute, view
+    , info, success, warning, danger
+    , title, icon, closable, onClose
+    , htmlAttributes
+    )
+
+{-| Themed alert banner for displaying status messages with semantic
+color coding. Renders a styled `div` with `role="alert"` and optional
+close button.
+
+# View
+@docs Attribute, view
+
+# Severity
+@docs info, success, warning, danger
+
+# Content
+@docs title, icon
+
+# Actions
+@docs closable, onClose, htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Html.Events as Events
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed alert. -}
+type Attribute msg
+    = Attribute (AlertConfig msg -> AlertConfig msg)
+
+
+{-| Severity level controlling the alert color scheme. -}
+type Severity
+    = Info
+    | Success_
+    | Warning_
+    | Danger_
+
+
+type alias AlertConfig msg =
+    { severity : Severity
+    , titleText : Maybe String
+    , iconContent : Maybe (Html.Html msg)
+    , isClosable : Bool
+    , onCloseMsg : Maybe msg
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : AlertConfig msg
+defaultConfig =
+    { severity = Info
+    , titleText = Nothing
+    , iconContent = Nothing
+    , isClosable = False
+    , onCloseMsg = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> AlertConfig msg -> AlertConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SEVERITY
+
+
+{-| Informational alert using the primary color scheme. This is the default. -}
+info : Attribute msg
+info =
+    Attribute (\c -> { c | severity = Info })
+
+
+{-| Success alert using the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | severity = Success_ })
+
+
+{-| Warning alert using the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | severity = Warning_ })
+
+
+{-| Danger alert using the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | severity = Danger_ })
+
+
+-- CONTENT
+
+
+{-| Set a bold title displayed above the alert message body. -}
+title : String -> Attribute msg
+title text =
+    Attribute (\c -> { c | titleText = Just text })
+
+
+{-| Place an icon at the start of the alert. -}
+icon : Html.Html msg -> Attribute msg
+icon iconHtml =
+    Attribute (\c -> { c | iconContent = Just iconHtml })
+
+
+-- ACTIONS
+
+
+{-| Show a close button on the alert. Must be paired with `onClose` to
+handle the dismiss action. -}
+closable : Attribute msg
+closable =
+    Attribute (\c -> { c | isClosable = True })
+
+
+{-| Message to send when the close button is clicked. Implies `closable`. -}
+onClose : msg -> Attribute msg
+onClose msg =
+    Attribute (\c -> { c | isClosable = True, onCloseMsg = Just msg })
+
+
+{-| Add raw HTML attributes to the alert container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed alert. The first argument is the theme, the second
+is the message text, and the third is a list of attributes.
+
+    Theme.Alert.view theme "Operation completed."
+        [ Theme.Alert.success
+        , Theme.Alert.closable
+        , Theme.Alert.onClose DismissAlert
+        ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme message attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        styles =
+            alertStyles theme config
+
+        iconEl =
+            case config.iconContent of
+                Just ic ->
+                    [ Html.span
+                        [ Attr.style "display" "inline-flex"
+                        , Attr.style "flex-shrink" "0"
+                        , Attr.style "margin-right" theme.spacing.sm
+                        ]
+                        [ ic ]
+                    ]
+
+                Nothing ->
+                    []
+
+        titleEl =
+            case config.titleText of
+                Just t ->
+                    [ Html.div
+                        [ Attr.style "font-weight" theme.typography.weightSemibold
+                        , Attr.style "margin-bottom" "0.25em"
+                        ]
+                        [ Html.text t ]
+                    ]
+
+                Nothing ->
+                    []
+
+        closeBtn =
+            if config.isClosable then
+                let
+                    closeHandler =
+                        case config.onCloseMsg of
+                            Just msg ->
+                                [ Events.onClick msg ]
+
+                            Nothing ->
+                                []
+                in
+                [ Html.button
+                    ([ Attr.style "background" "none"
+                     , Attr.style "border" "none"
+                     , Attr.style "color" "inherit"
+                     , Attr.style "cursor" "pointer"
+                     , Attr.style "padding" "0.25em"
+                     , Attr.style "margin-left" "auto"
+                     , Attr.style "font-size" "1.25em"
+                     , Attr.style "line-height" "1"
+                     , Attr.style "opacity" "0.7"
+                     , Attr.attribute "aria-label" "Close"
+                     ]
+                        ++ closeHandler
+                    )
+                    [ Html.text "\u{00D7}" ]
+                ]
+            else
+                []
+
+        bodyContent =
+            titleEl ++ [ Html.text message ]
+    in
+    Html.div
+        ([ Attr.attribute "role" "alert" ] ++ styles ++ config.htmlAttrs)
+        [ Html.div
+            [ Attr.style "display" "flex"
+            , Attr.style "align-items" "flex-start"
+            ]
+            (iconEl
+                ++ [ Html.div [ Attr.style "flex" "1" ] bodyContent ]
+                ++ closeBtn
+            )
+        ]
+
+
+-- STYLING
+
+
+alertStyles : Theme -> AlertConfig msg -> List (Html.Attribute msg)
+alertStyles theme config =
+    let
+        bgColor =
+            severityBg theme config.severity
+
+        borderColor =
+            severityColor theme config.severity
+
+        textColor =
+            severityColor theme config.severity
+    in
+    [ Attr.style "background-color" bgColor
+    , Attr.style "color" textColor
+    , Attr.style "border-left" ("4px solid " ++ borderColor)
+    , Attr.style "border-radius" theme.radii.md
+    , Attr.style "padding" (theme.spacing.md ++ " " ++ theme.spacing.lg)
+    , Attr.style "font-size" theme.typography.sm
+    , Attr.style "line-height" theme.typography.lineHeightNormal
+    , Attr.style "font-family" "inherit"
+    ]
+
+
+severityColor : Theme -> Severity -> String
+severityColor theme severity =
+    case severity of
+        Info ->
+            theme.colors.primary
+
+        Success_ ->
+            theme.colors.success
+
+        Warning_ ->
+            theme.colors.warning
+
+        Danger_ ->
+            theme.colors.danger
+
+
+severityBg : Theme -> Severity -> String
+severityBg theme severity =
+    case severity of
+        Info ->
+            theme.colors.primary ++ "1a"
+
+        Success_ ->
+            theme.colors.success ++ "1a"
+
+        Warning_ ->
+            theme.colors.warning ++ "1a"
+
+        Danger_ ->
+            theme.colors.danger ++ "1a"

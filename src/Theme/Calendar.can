@@ -1,0 +1,469 @@
+module Theme.Calendar exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , firstDayOfWeek
+    , htmlAttributes
+    )
+
+{-| Themed calendar component. Renders a month-view grid of day cells with
+navigation buttons, styled with theme tokens.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Options
+@docs firstDayOfWeek
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed calendar. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , startDay : Int
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , startDay = 0
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small calendar. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small calendar. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium calendar. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large calendar. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large calendar. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- OPTIONS
+
+
+{-| Set the first day of the week as an integer (0 = Sunday, 1 = Monday).
+Defaults to 0 (Sunday). -}
+firstDayOfWeek : Int -> Attribute msg
+firstDayOfWeek day =
+    Attribute (\c -> { c | startDay = day })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the calendar container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed calendar for a given year and month (1-12). The third
+argument is the currently selected day (0 for no selection), and the fourth
+is the list of days in the month (1 through 28/29/30/31).
+
+    Theme.Calendar.view theme 2026 3 14
+        (List.range 1 31)
+        [ Theme.Calendar.primary ]
+-}
+view : Theme -> Int -> Int -> Int -> List Int -> List (Attribute msg) -> Html.Html msg
+view theme year month selectedDay days attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        cellSize =
+            cellSizeForRecipeSize config.size
+
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        accentFg =
+            schemeFgColor theme config.colorScheme
+
+        monthLabel =
+            monthName month ++ " " ++ String.fromInt year
+
+        weekDayHeaders =
+            rotateWeekDays config.startDay
+    in
+    Html.div
+        ([ Attr.style "display" "inline-flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "font-size" fontSize
+         , Attr.style "background-color" theme.colors.bg
+         , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+         , Attr.style "border-radius" borderRadius
+         , Attr.style "padding" theme.spacing.sm
+         , Attr.style "color" theme.colors.fg
+         , Attr.attribute "role" "grid"
+         , Attr.attribute "aria-label" monthLabel
+         ]
+            ++ config.htmlAttrs
+        )
+        [ viewHeader theme monthLabel
+        , viewWeekDayRow theme weekDayHeaders cellSize
+        , viewDayGrid theme config accentColor accentFg selectedDay days cellSize
+        ]
+
+
+viewHeader : Theme -> String -> Html.Html msg
+viewHeader theme label =
+    Html.div
+        [ Attr.style "display" "flex"
+        , Attr.style "align-items" "center"
+        , Attr.style "justify-content" "space-between"
+        , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
+        , Attr.style "margin-bottom" theme.spacing.xs
+        ]
+        [ Html.button
+            [ Attr.style "background" "none"
+            , Attr.style "border" "none"
+            , Attr.style "cursor" "pointer"
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "font-size" "1.25em"
+            , Attr.style "padding" theme.spacing.xs
+            , Attr.style "line-height" "1"
+            , Attr.attribute "aria-label" "Previous month"
+            ]
+            [ Html.text "\u{2039}" ]
+        , Html.span
+            [ Attr.style "font-weight" theme.typography.weightSemibold
+            , Attr.attribute "aria-live" "polite"
+            ]
+            [ Html.text label ]
+        , Html.button
+            [ Attr.style "background" "none"
+            , Attr.style "border" "none"
+            , Attr.style "cursor" "pointer"
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "font-size" "1.25em"
+            , Attr.style "padding" theme.spacing.xs
+            , Attr.style "line-height" "1"
+            , Attr.attribute "aria-label" "Next month"
+            ]
+            [ Html.text "\u{203A}" ]
+        ]
+
+
+viewWeekDayRow : Theme -> List String -> String -> Html.Html msg
+viewWeekDayRow theme weekDays cellSize =
+    Html.div
+        [ Attr.style "display" "grid"
+        , Attr.style "grid-template-columns" "repeat(7, 1fr)"
+        , Attr.style "gap" "1px"
+        , Attr.attribute "role" "row"
+        ]
+        (List.map
+            (\dayName ->
+                Html.div
+                    [ Attr.style "text-align" "center"
+                    , Attr.style "padding" theme.spacing.xs
+                    , Attr.style "font-weight" theme.typography.weightMedium
+                    , Attr.style "color" theme.colors.fgMuted
+                    , Attr.style "font-size" "0.85em"
+                    , Attr.style "width" cellSize
+                    , Attr.attribute "role" "columnheader"
+                    , Attr.attribute "aria-label" dayName
+                    ]
+                    [ Html.text (String.left 2 dayName) ]
+            )
+            weekDays
+        )
+
+
+viewDayGrid : Theme -> Config msg -> String -> String -> Int -> List Int -> String -> Html.Html msg
+viewDayGrid theme config accentColor accentFg selectedDay days cellSize =
+    Html.div
+        [ Attr.style "display" "grid"
+        , Attr.style "grid-template-columns" "repeat(7, 1fr)"
+        , Attr.style "gap" "1px"
+        , Attr.attribute "role" "rowgroup"
+        ]
+        (List.map
+            (\day ->
+                let
+                    isSelected =
+                        day == selectedDay
+
+                    bgColor =
+                        if isSelected then
+                            accentColor
+                        else
+                            "transparent"
+
+                    textColor =
+                        if isSelected then
+                            accentFg
+                        else
+                            theme.colors.fg
+                in
+                Html.button
+                    [ Attr.style "width" cellSize
+                    , Attr.style "height" cellSize
+                    , Attr.style "display" "flex"
+                    , Attr.style "align-items" "center"
+                    , Attr.style "justify-content" "center"
+                    , Attr.style "border" "none"
+                    , Attr.style "border-radius" theme.radii.full
+                    , Attr.style "background-color" bgColor
+                    , Attr.style "color" textColor
+                    , Attr.style "cursor" "pointer"
+                    , Attr.style "font-family" "inherit"
+                    , Attr.style "font-size" "inherit"
+                    , Attr.style "transition" theme.transitions.fast
+                    , Attr.attribute "role" "gridcell"
+                    , Attr.attribute "aria-selected" (boolStr isSelected)
+                    , Attr.attribute "aria-label" (String.fromInt day)
+                    ]
+                    [ Html.text (String.fromInt day) ]
+            )
+            days
+        )
+
+
+-- INTERNAL HELPERS
+
+
+cellSizeForRecipeSize : Recipe.Size -> String
+cellSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "24px"
+
+        Recipe.Sm ->
+            "28px"
+
+        Recipe.Md ->
+            "36px"
+
+        Recipe.Lg ->
+            "40px"
+
+        Recipe.Xl ->
+            "48px"
+
+
+monthName : Int -> String
+monthName month =
+    case month of
+        1 ->
+            "January"
+
+        2 ->
+            "February"
+
+        3 ->
+            "March"
+
+        4 ->
+            "April"
+
+        5 ->
+            "May"
+
+        6 ->
+            "June"
+
+        7 ->
+            "July"
+
+        8 ->
+            "August"
+
+        9 ->
+            "September"
+
+        10 ->
+            "October"
+
+        11 ->
+            "November"
+
+        12 ->
+            "December"
+
+        _ ->
+            "Unknown"
+
+
+allWeekDays : List String
+allWeekDays =
+    [ "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" ]
+
+
+rotateWeekDays : Int -> List String
+rotateWeekDays startDay =
+    let
+        n =
+            modBy 7 startDay
+    in
+    List.drop n allWeekDays ++ List.take n allWeekDays
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primaryFg
+
+        Recipe.Secondary ->
+            theme.colors.secondaryFg
+
+        Recipe.Accent ->
+            theme.colors.accentFg
+
+        Recipe.Neutral ->
+            theme.colors.neutralFg
+
+        Recipe.Success ->
+            theme.colors.successFg
+
+        Recipe.Warning ->
+            theme.colors.warningFg
+
+        Recipe.Danger ->
+            theme.colors.dangerFg
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then
+        "true"
+    else
+        "false"

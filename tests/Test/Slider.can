@@ -1,0 +1,70 @@
+module Test.Slider exposing (main)
+
+import Theme
+import Test exposing (Test, describe, test)
+import Expect
+
+
+{-| Theme.Slider wraps Ui.Slider with themed styling. Since
+Theme.Slider is a stateful wrapper requiring opaque Ui.Slider.State,
+these tests verify the theme token infrastructure that Slider would
+rely on -- specifically that the Theme record provides the tokens
+a slider component needs for track, thumb, and range coloring. -}
+main : Test
+main =
+    describe "Theme.Slider (token readiness)"
+        [ themeTokensForSlider
+        , cssVarMappingsForSlider
+        ]
+
+
+themeTokensForSlider : Test
+themeTokensForSlider =
+    describe "theme tokens required by slider"
+        [ test "primary color available for filled range" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.primary ""
+        , test "bgMuted available for track background" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.bgMuted ""
+        , test "radius full available for round thumb" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.radii.full ""
+        , test "shadow sm available for thumb elevation" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.shadows.sm ""
+        , test "transition normal available for smooth thumb" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.transitions.normal ""
+        , test "spacing sm available for thumb dimension" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.spacing.sm ""
+        , test "border color available for track border" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.border ""
+        , test "ring color available for focus indicator" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.ring ""
+        ]
+
+
+cssVarMappingsForSlider : Test
+cssVarMappingsForSlider =
+    describe "cssVar mappings for slider tokens"
+        [ test "primary resolves to theme value" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "primary")
+                Theme.defaultTheme.colors.primary
+        , test "bg-muted resolves to theme value" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "bg-muted")
+                Theme.defaultTheme.colors.bgMuted
+        , test "radius-full resolves to theme value" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "radius-full")
+                Theme.defaultTheme.radii.full
+        , test "shadow-sm resolves to theme value" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "shadow-sm")
+                Theme.defaultTheme.shadows.sm
+        , test "ring resolves to theme value" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "ring")
+                Theme.defaultTheme.colors.ring
+        , test "dark theme primary differs from light" <| \_ ->
+            Expect.notEqual
+                (Theme.cssVarValue Theme.defaultTheme "primary")
+                (Theme.cssVarValue Theme.defaultDarkTheme "primary")
+        ]

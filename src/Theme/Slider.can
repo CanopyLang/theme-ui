@@ -1,0 +1,376 @@
+module Theme.Slider exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , disabled, label
+    , minValue, maxValue, step
+    , htmlAttributes
+    )
+
+{-| Themed range slider component. Renders a horizontal track with a
+draggable thumb for selecting a numeric value within a range.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# State
+@docs disabled, label
+
+# Range
+@docs minValue, maxValue, step
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed slider. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , isDisabled : Bool
+    , labelText : Maybe String
+    , min : Float
+    , max : Float
+    , stepValue : Float
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , isDisabled = False
+    , labelText = Nothing
+    , min = 0.0
+    , max = 100.0
+    , stepValue = 1.0
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small slider. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small slider. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium slider. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large slider. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large slider. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- STATE
+
+
+{-| Mark the slider as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Set a visible label above the slider. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+-- RANGE
+
+
+{-| Set the minimum value. Defaults to 0. -}
+minValue : Float -> Attribute msg
+minValue val =
+    Attribute (\c -> { c | min = val })
+
+
+{-| Set the maximum value. Defaults to 100. -}
+maxValue : Float -> Attribute msg
+maxValue val =
+    Attribute (\c -> { c | max = val })
+
+
+{-| Set the step increment. Defaults to 1. -}
+step : Float -> Attribute msg
+step val =
+    Attribute (\c -> { c | stepValue = val })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the slider container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed slider. Takes a theme, the current numeric value,
+and a list of attributes.
+
+    Theme.Slider.view theme 50.0
+        [ Theme.Slider.label "Volume"
+        , Theme.Slider.minValue 0
+        , Theme.Slider.maxValue 100
+        ]
+-}
+view : Theme -> Float -> List (Attribute msg) -> Html.Html msg
+view theme value attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        trackHeight =
+            trackHeightForRecipeSize config.size
+
+        thumbSize =
+            thumbSizeForRecipeSize config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        range =
+            config.max - config.min
+
+        normalizedPos =
+            if range > 0 then
+                (value - config.min) / range * 100.0
+            else
+                0.0
+
+        posStr =
+            String.fromFloat normalizedPos ++ "%"
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.div
+                        [ Attr.style "display" "flex"
+                        , Attr.style "justify-content" "space-between"
+                        , Attr.style "align-items" "center"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        ]
+                        [ Html.label
+                            [ Attr.style "font-size" fontSize
+                            , Attr.style "font-weight" theme.typography.weightMedium
+                            , Attr.style "color" theme.colors.fg
+                            ]
+                            [ Html.text text ]
+                        , Html.span
+                            [ Attr.style "font-size" fontSize
+                            , Attr.style "color" theme.colors.fgMuted
+                            , Attr.style "font-family" theme.typography.familyMono
+                            ]
+                            [ Html.text (String.fromFloat value) ]
+                        ]
+                    ]
+
+                Nothing ->
+                    []
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "width" "100%"
+         , Attr.style "opacity"
+            (if config.isDisabled then "0.5" else "1")
+         ]
+            ++ config.htmlAttrs
+        )
+        (labelElement
+            ++ [ Html.div
+                    [ Attr.style "position" "relative"
+                    , Attr.style "width" "100%"
+                    , Attr.style "height" thumbSize
+                    , Attr.style "display" "flex"
+                    , Attr.style "align-items" "center"
+                    , Attr.style "cursor"
+                        (if config.isDisabled then "not-allowed" else "pointer")
+                    , Attr.style "user-select" "none"
+                    , Attr.style "touch-action" "none"
+                    , Attr.attribute "role" "slider"
+                    , Attr.attribute "aria-valuemin" (String.fromFloat config.min)
+                    , Attr.attribute "aria-valuemax" (String.fromFloat config.max)
+                    , Attr.attribute "aria-valuenow" (String.fromFloat value)
+                    , Attr.attribute "aria-label"
+                        (case config.labelText of
+                            Just text ->
+                                text
+
+                            Nothing ->
+                                "Slider"
+                        )
+                    , Attr.tabindex 0
+                    ]
+                    [ Html.div
+                        [ Attr.style "position" "absolute"
+                        , Attr.style "left" "0"
+                        , Attr.style "right" "0"
+                        , Attr.style "height" trackHeight
+                        , Attr.style "border-radius" borderRadius
+                        , Attr.style "background-color" theme.colors.bgMuted
+                        ]
+                        []
+                    , Html.div
+                        [ Attr.style "position" "absolute"
+                        , Attr.style "left" "0"
+                        , Attr.style "width" posStr
+                        , Attr.style "height" trackHeight
+                        , Attr.style "border-radius" borderRadius
+                        , Attr.style "background-color" accentColor
+                        , Attr.style "transition" theme.transitions.fast
+                        ]
+                        []
+                    , Html.div
+                        [ Attr.style "position" "absolute"
+                        , Attr.style "left" posStr
+                        , Attr.style "top" "50%"
+                        , Attr.style "transform" "translate(-50%, -50%)"
+                        , Attr.style "width" thumbSize
+                        , Attr.style "height" thumbSize
+                        , Attr.style "border-radius" theme.radii.full
+                        , Attr.style "background-color" theme.colors.bg
+                        , Attr.style "border" ("2px solid " ++ accentColor)
+                        , Attr.style "box-shadow" theme.shadows.sm
+                        , Attr.style "transition" theme.transitions.fast
+                        ]
+                        []
+                    ]
+               ]
+        )
+
+
+-- INTERNAL HELPERS
+
+
+trackHeightForRecipeSize : Recipe.Size -> String
+trackHeightForRecipeSize size =
+    case size of
+        Recipe.Xs -> "2px"
+        Recipe.Sm -> "3px"
+        Recipe.Md -> "4px"
+        Recipe.Lg -> "6px"
+        Recipe.Xl -> "8px"
+
+
+thumbSizeForRecipeSize : Recipe.Size -> String
+thumbSizeForRecipeSize size =
+    case size of
+        Recipe.Xs -> "12px"
+        Recipe.Sm -> "14px"
+        Recipe.Md -> "18px"
+        Recipe.Lg -> "22px"
+        Recipe.Xl -> "26px"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primary
+        Recipe.Secondary -> theme.colors.secondary
+        Recipe.Accent -> theme.colors.accent
+        Recipe.Neutral -> theme.colors.neutral
+        Recipe.Success -> theme.colors.success
+        Recipe.Warning -> theme.colors.warning
+        Recipe.Danger -> theme.colors.danger

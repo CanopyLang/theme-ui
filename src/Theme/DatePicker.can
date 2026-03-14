@@ -1,0 +1,469 @@
+module Theme.DatePicker exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , placeholder, disabled, required, label
+    , htmlAttributes
+    )
+
+{-| Themed date picker combining a date input with a dropdown calendar.
+Renders a styled input that reveals a calendar popover for date selection.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Options
+@docs placeholder, disabled, required, label
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed date picker. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , placeholderText : String
+    , isDisabled : Bool
+    , isRequired : Bool
+    , labelText : Maybe String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , placeholderText = "Select a date"
+    , isDisabled = False
+    , isRequired = False
+    , labelText = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small date picker. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small date picker. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium date picker. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large date picker. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large date picker. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- OPTIONS
+
+
+{-| Set the placeholder text. Defaults to "Select a date". -}
+placeholder : String -> Attribute msg
+placeholder text =
+    Attribute (\c -> { c | placeholderText = text })
+
+
+{-| Mark the date picker as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Mark the date picker as required. -}
+required : Attribute msg
+required =
+    Attribute (\c -> { c | isRequired = True })
+
+
+{-| Set a visible label above the date picker. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the date picker container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed date picker. Takes a theme, whether the calendar popover
+is open, the currently selected date string, and a list of attributes.
+
+    Theme.DatePicker.view theme False "2026-03-14"
+        [ Theme.DatePicker.label "Start date"
+        , Theme.DatePicker.required
+        ]
+-}
+view : Theme -> Bool -> String -> List (Attribute msg) -> Html.Html msg
+view theme isOpen value attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.label
+                        [ Attr.style "display" "block"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        , Attr.style "color" theme.colors.fg
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        displayValue =
+            if String.isEmpty value then
+                config.placeholderText
+            else
+                value
+
+        displayColor =
+            if String.isEmpty value then
+                theme.colors.fgMuted
+            else
+                theme.colors.fg
+
+        triggerButton =
+            Html.button
+                [ Attr.style "display" "flex"
+                , Attr.style "align-items" "center"
+                , Attr.style "justify-content" "space-between"
+                , Attr.style "width" "100%"
+                , Attr.style "padding" padding
+                , Attr.style "font-size" fontSize
+                , Attr.style "font-family" theme.typography.family
+                , Attr.style "line-height" theme.typography.lineHeightNormal
+                , Attr.style "color" displayColor
+                , Attr.style "background-color" theme.colors.bg
+                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                , Attr.style "border-radius" borderRadius
+                , Attr.style "cursor"
+                    (if config.isDisabled then "not-allowed" else "pointer")
+                , Attr.style "opacity"
+                    (if config.isDisabled then "0.5" else "1")
+                , Attr.style "transition" theme.transitions.fast
+                , Attr.style "text-align" "left"
+                , Attr.style "box-sizing" "border-box"
+                , Attr.disabled config.isDisabled
+                , Attr.attribute "aria-haspopup" "dialog"
+                , Attr.attribute "aria-expanded" (boolStr isOpen)
+                , Attr.attribute "aria-required" (boolStr config.isRequired)
+                ]
+                [ Html.span [] [ Html.text displayValue ]
+                , Html.span
+                    [ Attr.style "font-size" "0.75em"
+                    , Attr.style "color" theme.colors.fgMuted
+                    , Attr.style "margin-left" theme.spacing.sm
+                    ]
+                    [ Html.text "\u{1F4C5}" ]
+                ]
+
+        calendarPopover =
+            if isOpen then
+                [ Html.div
+                    [ Attr.style "position" "absolute"
+                    , Attr.style "top" "100%"
+                    , Attr.style "left" "0"
+                    , Attr.style "margin-top" theme.spacing.xs
+                    , Attr.style "background-color" theme.colors.bg
+                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                    , Attr.style "border-radius" borderRadius
+                    , Attr.style "box-shadow" theme.shadows.lg
+                    , Attr.style "padding" theme.spacing.sm
+                    , Attr.style "z-index" "100"
+                    , Attr.attribute "role" "dialog"
+                    , Attr.attribute "aria-modal" "false"
+                    , Attr.attribute "aria-label" "Choose date"
+                    ]
+                    [ viewMiniCalendar theme config accentColor ]
+                ]
+            else
+                []
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "position" "relative"
+         ]
+            ++ config.htmlAttrs
+        )
+        (labelElement ++ [ triggerButton ] ++ calendarPopover)
+
+
+viewMiniCalendar : Theme -> Config msg -> String -> Html.Html msg
+viewMiniCalendar theme config accentColor =
+    let
+        weekDays =
+            [ "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" ]
+
+        cellSize =
+            cellSizeForRecipeSize config.size
+    in
+    Html.div
+        [ Attr.attribute "role" "grid"
+        , Attr.attribute "aria-label" "Calendar"
+        ]
+        [ Html.div
+            [ Attr.style "display" "flex"
+            , Attr.style "justify-content" "space-between"
+            , Attr.style "align-items" "center"
+            , Attr.style "padding-bottom" theme.spacing.xs
+            ]
+            [ Html.button
+                [ Attr.style "background" "none"
+                , Attr.style "border" "none"
+                , Attr.style "cursor" "pointer"
+                , Attr.style "color" theme.colors.fg
+                , Attr.attribute "aria-label" "Previous month"
+                ]
+                [ Html.text "\u{2039}" ]
+            , Html.span
+                [ Attr.style "font-weight" theme.typography.weightSemibold
+                , Attr.style "font-size" "0.9em"
+                ]
+                [ Html.text "March 2026" ]
+            , Html.button
+                [ Attr.style "background" "none"
+                , Attr.style "border" "none"
+                , Attr.style "cursor" "pointer"
+                , Attr.style "color" theme.colors.fg
+                , Attr.attribute "aria-label" "Next month"
+                ]
+                [ Html.text "\u{203A}" ]
+            ]
+        , Html.div
+            [ Attr.style "display" "grid"
+            , Attr.style "grid-template-columns" "repeat(7, 1fr)"
+            , Attr.style "gap" "2px"
+            ]
+            (List.map
+                (\wd ->
+                    Html.div
+                        [ Attr.style "text-align" "center"
+                        , Attr.style "padding" "2px"
+                        , Attr.style "font-size" "0.8em"
+                        , Attr.style "color" theme.colors.fgMuted
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        ]
+                        [ Html.text wd ]
+                )
+                weekDays
+            )
+        , Html.div
+            [ Attr.style "display" "grid"
+            , Attr.style "grid-template-columns" "repeat(7, 1fr)"
+            , Attr.style "gap" "2px"
+            ]
+            (List.map
+                (\day ->
+                    Html.button
+                        [ Attr.style "width" cellSize
+                        , Attr.style "height" cellSize
+                        , Attr.style "display" "flex"
+                        , Attr.style "align-items" "center"
+                        , Attr.style "justify-content" "center"
+                        , Attr.style "border" "none"
+                        , Attr.style "border-radius" theme.radii.full
+                        , Attr.style "background-color" "transparent"
+                        , Attr.style "color" theme.colors.fg
+                        , Attr.style "cursor" "pointer"
+                        , Attr.style "font-family" "inherit"
+                        , Attr.style "font-size" "0.85em"
+                        , Attr.style "transition" theme.transitions.fast
+                        , Attr.attribute "role" "gridcell"
+                        ]
+                        [ Html.text (String.fromInt day) ]
+                )
+                (List.range 1 31)
+            )
+        ]
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.125rem 0.375rem"
+
+        Recipe.Sm ->
+            "0.25rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 0.75rem"
+
+        Recipe.Lg ->
+            "0.625rem 1rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.25rem"
+
+
+cellSizeForRecipeSize : Recipe.Size -> String
+cellSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "22px"
+
+        Recipe.Sm ->
+            "26px"
+
+        Recipe.Md ->
+            "32px"
+
+        Recipe.Lg ->
+            "36px"
+
+        Recipe.Xl ->
+            "42px"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then
+        "true"
+    else
+        "false"

@@ -1,0 +1,281 @@
+module Theme.ColorWheel exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , disabled, innerRadius
+    , htmlAttributes
+    )
+
+{-| Themed color wheel component. Renders a circular hue ring with a
+draggable thumb for selecting a hue angle (0-360 degrees).
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Options
+@docs disabled, innerRadius
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed color wheel. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , isDisabled : Bool
+    , innerRadiusRatio : Float
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , isDisabled = False
+    , innerRadiusRatio = 0.7
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small color wheel. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small color wheel. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium color wheel. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large color wheel. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large color wheel. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- OPTIONS
+
+
+{-| Mark the color wheel as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Set the inner radius ratio (0.0 to 1.0) to control the ring thickness.
+Defaults to 0.7 (30% ring width). Lower values produce a thicker ring. -}
+innerRadius : Float -> Attribute msg
+innerRadius ratio =
+    Attribute (\c -> { c | innerRadiusRatio = clampFloat 0.1 0.95 ratio })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the color wheel container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed color wheel. Takes a theme, the currently selected
+hue angle (0-360), and a list of attributes.
+
+    Theme.ColorWheel.view theme 217 []
+-}
+view : Theme -> Int -> List (Attribute msg) -> Html.Html msg
+view theme hue attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        wheelSize =
+            wheelSizeForRecipeSize config.size
+
+        wheelSizeInt =
+            wheelSizeIntForRecipeSize config.size
+
+        halfSize =
+            wheelSizeInt // 2
+
+        innerPx =
+            toFloat halfSize * config.innerRadiusRatio
+
+        innerSizeStr =
+            String.fromFloat (innerPx * 2) ++ "px"
+
+        thumbAngleRad =
+            toFloat hue * pi / 180.0
+
+        thumbRadius =
+            toFloat halfSize * (1.0 + config.innerRadiusRatio) / 2.0
+
+        thumbX =
+            toFloat halfSize + thumbRadius * cos thumbAngleRad
+
+        thumbY =
+            toFloat halfSize - thumbRadius * sin thumbAngleRad
+
+        thumbSize =
+            thumbSizeForRecipeSize config.size
+
+        hueStops =
+            "conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
+    in
+    Html.div
+        ([ Attr.style "position" "relative"
+         , Attr.style "width" wheelSize
+         , Attr.style "height" wheelSize
+         , Attr.style "border-radius" "50%"
+         , Attr.style "background" hueStops
+         , Attr.style "cursor"
+            (if config.isDisabled then "not-allowed" else "pointer")
+         , Attr.style "opacity"
+            (if config.isDisabled then "0.5" else "1")
+         , Attr.style "user-select" "none"
+         , Attr.style "touch-action" "none"
+         , Attr.attribute "role" "slider"
+         , Attr.attribute "aria-label" "Color wheel"
+         , Attr.attribute "aria-valuemin" "0"
+         , Attr.attribute "aria-valuemax" "360"
+         , Attr.attribute "aria-valuenow" (String.fromInt hue)
+         , Attr.tabindex 0
+         ]
+            ++ config.htmlAttrs
+        )
+        [ Html.div
+            [ Attr.style "position" "absolute"
+            , Attr.style "top" "50%"
+            , Attr.style "left" "50%"
+            , Attr.style "transform" "translate(-50%, -50%)"
+            , Attr.style "width" innerSizeStr
+            , Attr.style "height" innerSizeStr
+            , Attr.style "border-radius" "50%"
+            , Attr.style "background-color" theme.colors.bg
+            ]
+            []
+        , Html.div
+            [ Attr.style "position" "absolute"
+            , Attr.style "left" (String.fromFloat thumbX ++ "px")
+            , Attr.style "top" (String.fromFloat thumbY ++ "px")
+            , Attr.style "width" thumbSize
+            , Attr.style "height" thumbSize
+            , Attr.style "border-radius" "50%"
+            , Attr.style "border" "2px solid white"
+            , Attr.style "box-shadow" ("0 0 0 1px rgba(0,0,0,0.3), " ++ theme.shadows.sm)
+            , Attr.style "transform" "translate(-50%, -50%)"
+            , Attr.style "pointer-events" "none"
+            , Attr.style "background-color" ("hsl(" ++ String.fromInt hue ++ ", 100%, 50%)")
+            ]
+            []
+        ]
+
+
+-- INTERNAL HELPERS
+
+
+wheelSizeForRecipeSize : Recipe.Size -> String
+wheelSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "120px"
+
+        Recipe.Sm ->
+            "160px"
+
+        Recipe.Md ->
+            "200px"
+
+        Recipe.Lg ->
+            "256px"
+
+        Recipe.Xl ->
+            "320px"
+
+
+wheelSizeIntForRecipeSize : Recipe.Size -> Int
+wheelSizeIntForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            120
+
+        Recipe.Sm ->
+            160
+
+        Recipe.Md ->
+            200
+
+        Recipe.Lg ->
+            256
+
+        Recipe.Xl ->
+            320
+
+
+thumbSizeForRecipeSize : Recipe.Size -> String
+thumbSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "14px"
+
+        Recipe.Sm ->
+            "16px"
+
+        Recipe.Md ->
+            "18px"
+
+        Recipe.Lg ->
+            "20px"
+
+        Recipe.Xl ->
+            "24px"
+
+
+clampFloat : Float -> Float -> Float -> Float
+clampFloat lo hi val =
+    if val < lo then
+        lo
+    else if val > hi then
+        hi
+    else
+        val

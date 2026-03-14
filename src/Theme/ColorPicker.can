@@ -1,0 +1,427 @@
+module Theme.ColorPicker exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , disabled, label
+    , showAlpha, showHexInput
+    , htmlAttributes
+    )
+
+{-| Themed full color picker combining a 2D color area, hue slider,
+optional alpha slider, hex input, and a preview swatch.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# State
+@docs disabled, label
+
+# Options
+@docs showAlpha, showHexInput
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed color picker. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , isDisabled : Bool
+    , labelText : Maybe String
+    , hasAlpha : Bool
+    , hasHexInput : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , isDisabled = False
+    , labelText = Nothing
+    , hasAlpha = False
+    , hasHexInput = True
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small color picker. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small color picker. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium color picker. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large color picker. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large color picker. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- STATE
+
+
+{-| Mark the color picker as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Set a visible label above the color picker. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+-- OPTIONS
+
+
+{-| Show an alpha/opacity slider. Disabled by default. -}
+showAlpha : Attribute msg
+showAlpha =
+    Attribute (\c -> { c | hasAlpha = True })
+
+
+{-| Show a hex text input below the color area. Enabled by default. -}
+showHexInput : Bool -> Attribute msg
+showHexInput value =
+    Attribute (\c -> { c | hasHexInput = value })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the color picker container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed color picker. Takes a theme, the current hex color
+value, the current hue (0-360), and a list of attributes.
+
+    Theme.ColorPicker.view theme "#3b82f6" 217
+        [ Theme.ColorPicker.showAlpha
+        , Theme.ColorPicker.label "Primary color"
+        ]
+-}
+view : Theme -> String -> Int -> List (Attribute msg) -> Html.Html msg
+view theme hexValue hue attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        areaSize =
+            areaSizeForRecipeSize config.size
+
+        sliderHeight =
+            sliderHeightForRecipeSize config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        hueStr =
+            String.fromInt hue
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.label
+                        [ Attr.style "display" "block"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        , Attr.style "color" theme.colors.fg
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        colorArea =
+            Html.div
+                [ Attr.style "position" "relative"
+                , Attr.style "width" areaSize
+                , Attr.style "height" areaSize
+                , Attr.style "border-radius" borderRadius
+                , Attr.style "overflow" "hidden"
+                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                , Attr.style "cursor"
+                    (if config.isDisabled then "not-allowed" else "crosshair")
+                , Attr.attribute "role" "slider"
+                , Attr.attribute "aria-label" "Saturation and brightness"
+                , Attr.tabindex 0
+                ]
+                [ Html.div
+                    [ Attr.style "position" "absolute"
+                    , Attr.style "inset" "0"
+                    , Attr.style "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
+                    ]
+                    []
+                , Html.div
+                    [ Attr.style "position" "absolute"
+                    , Attr.style "inset" "0"
+                    , Attr.style "background" "linear-gradient(to right, white, transparent)"
+                    ]
+                    []
+                , Html.div
+                    [ Attr.style "position" "absolute"
+                    , Attr.style "inset" "0"
+                    , Attr.style "background" "linear-gradient(to top, black, transparent)"
+                    ]
+                    []
+                ]
+
+        hueSlider =
+            Html.div
+                [ Attr.style "width" areaSize
+                , Attr.style "height" sliderHeight
+                , Attr.style "border-radius" borderRadius
+                , Attr.style "background" "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
+                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                , Attr.style "cursor"
+                    (if config.isDisabled then "not-allowed" else "pointer")
+                , Attr.style "position" "relative"
+                , Attr.attribute "role" "slider"
+                , Attr.attribute "aria-label" "Hue"
+                , Attr.attribute "aria-valuemin" "0"
+                , Attr.attribute "aria-valuemax" "360"
+                , Attr.attribute "aria-valuenow" hueStr
+                , Attr.tabindex 0
+                ]
+                [ Html.div
+                    [ Attr.style "position" "absolute"
+                    , Attr.style "left" (String.fromFloat (toFloat hue / 360.0 * 100.0) ++ "%")
+                    , Attr.style "top" "50%"
+                    , Attr.style "transform" "translate(-50%, -50%)"
+                    , Attr.style "width" sliderHeight
+                    , Attr.style "height" sliderHeight
+                    , Attr.style "border-radius" theme.radii.full
+                    , Attr.style "border" "2px solid white"
+                    , Attr.style "box-shadow" "0 0 0 1px rgba(0,0,0,0.3)"
+                    , Attr.style "pointer-events" "none"
+                    ]
+                    []
+                ]
+
+        alphaSlider =
+            if config.hasAlpha then
+                [ Html.div
+                    [ Attr.style "width" areaSize
+                    , Attr.style "height" sliderHeight
+                    , Attr.style "border-radius" borderRadius
+                    , Attr.style "position" "relative"
+                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                    , Attr.style "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
+                    , Attr.style "background-size" "8px 8px"
+                    , Attr.style "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
+                    , Attr.style "overflow" "hidden"
+                    , Attr.attribute "role" "slider"
+                    , Attr.attribute "aria-label" "Opacity"
+                    , Attr.attribute "aria-valuemin" "0"
+                    , Attr.attribute "aria-valuemax" "100"
+                    , Attr.tabindex 0
+                    ]
+                    [ Html.div
+                        [ Attr.style "position" "absolute"
+                        , Attr.style "inset" "0"
+                        , Attr.style "background" ("linear-gradient(to right, transparent, " ++ hexValue ++ ")")
+                        ]
+                        []
+                    ]
+                ]
+            else
+                []
+
+        hexInput =
+            if config.hasHexInput then
+                [ Html.div
+                    [ Attr.style "display" "flex"
+                    , Attr.style "align-items" "center"
+                    , Attr.style "gap" theme.spacing.sm
+                    ]
+                    [ Html.div
+                        [ Attr.style "width" "24px"
+                        , Attr.style "height" "24px"
+                        , Attr.style "border-radius" theme.radii.sm
+                        , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                        , Attr.style "background-color" hexValue
+                        , Attr.style "flex-shrink" "0"
+                        , Attr.attribute "aria-hidden" "true"
+                        ]
+                        []
+                    , Html.input
+                        [ Attr.type_ "text"
+                        , Attr.value hexValue
+                        , Attr.disabled config.isDisabled
+                        , Attr.style "flex" "1"
+                        , Attr.style "min-width" "0"
+                        , Attr.style "padding" "0.25rem 0.5rem"
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-family" theme.typography.familyMono
+                        , Attr.style "color" theme.colors.fg
+                        , Attr.style "background-color" theme.colors.bg
+                        , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                        , Attr.style "border-radius" borderRadius
+                        , Attr.style "outline" "none"
+                        , Attr.style "box-sizing" "border-box"
+                        , Attr.attribute "aria-label" "Hex color value"
+                        ]
+                        []
+                    ]
+                ]
+            else
+                []
+    in
+    Html.div
+        ([ Attr.style "display" "inline-flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "gap" theme.spacing.sm
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "opacity"
+            (if config.isDisabled then "0.5" else "1")
+         , Attr.attribute "role" "group"
+         , Attr.attribute "aria-label" "Color picker"
+         ]
+            ++ config.htmlAttrs
+        )
+        (labelElement ++ [ colorArea, hueSlider ] ++ alphaSlider ++ hexInput)
+
+
+-- INTERNAL HELPERS
+
+
+areaSizeForRecipeSize : Recipe.Size -> String
+areaSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "120px"
+
+        Recipe.Sm ->
+            "160px"
+
+        Recipe.Md ->
+            "200px"
+
+        Recipe.Lg ->
+            "256px"
+
+        Recipe.Xl ->
+            "320px"
+
+
+sliderHeightForRecipeSize : Recipe.Size -> String
+sliderHeightForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "10px"
+
+        Recipe.Sm ->
+            "12px"
+
+        Recipe.Md ->
+            "14px"
+
+        Recipe.Lg ->
+            "16px"
+
+        Recipe.Xl ->
+            "20px"

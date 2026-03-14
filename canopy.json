@@ -1,0 +1,90 @@
+{
+    "type": "package",
+    "name": "canopy/theme-ui",
+    "summary": "Pre-styled UI components with design tokens and theming",
+    "license": "BSD-3-Clause",
+    "version": "1.0.0",
+    "exposed-modules": {
+        "Core": [
+            "Theme",
+            "Theme.Tokens",
+            "Theme.Recipe",
+            "Theme.Layout"
+        ],
+        "Components": [
+            "Theme.Button",
+            "Theme.Alert",
+            "Theme.Avatar",
+            "Theme.Breadcrumb",
+            "Theme.Label",
+            "Theme.Link",
+            "Theme.Meter",
+            "Theme.Progress",
+            "Theme.Separator",
+            "Theme.LiveRegion",
+            "Theme.VisuallyHidden",
+            "Theme.Accordion",
+            "Theme.Checkbox",
+            "Theme.Collapsible",
+            "Theme.Combobox",
+            "Theme.ContextMenu",
+            "Theme.Dialog",
+            "Theme.AlertDialog",
+            "Theme.Disclosure",
+            "Theme.HoverCard",
+            "Theme.Listbox",
+            "Theme.Menu",
+            "Theme.Menubar",
+            "Theme.NumberInput",
+            "Theme.Pagination",
+            "Theme.PinInput",
+            "Theme.Popover",
+            "Theme.RadioGroup",
+            "Theme.ScrollArea",
+            "Theme.Select",
+            "Theme.Slider",
+            "Theme.Splitter",
+            "Theme.Switch",
+            "Theme.Table",
+            "Theme.Tabs",
+            "Theme.TagsInput",
+            "Theme.Toast",
+            "Theme.Toggle",
+            "Theme.ToggleGroup",
+            "Theme.Toolbar",
+            "Theme.Tooltip",
+            "Theme.TreeView",
+            "Theme.Carousel"
+        ],
+        "Date Components": [
+            "Theme.Calendar",
+            "Theme.DateField",
+            "Theme.DatePicker",
+            "Theme.DateRangePicker",
+            "Theme.RangeCalendar",
+            "Theme.TimeField"
+        ],
+        "Color Components": [
+            "Theme.ColorArea",
+            "Theme.ColorField",
+            "Theme.ColorPicker",
+            "Theme.ColorSlider",
+            "Theme.ColorSwatch",
+            "Theme.ColorWheel"
+        ]
+    },
+    "canopy-version": "0.19.0 <= v < 0.20.0",
+    "dependencies": {
+        "canopy/core": "1.0.0 <= v < 2.0.0",
+        "canopy/html": "1.0.0 <= v < 2.0.0",
+        "canopy/json": "1.0.0 <= v < 2.0.0",
+        "canopy/virtual-dom": "1.0.0 <= v < 2.0.0",
+        "canopy/browser": "1.0.0 <= v < 2.0.0",
+        "canopy/headless-ui": "1.0.0 <= v < 2.0.0",
+        "canopy/date-ui": "1.0.0 <= v < 2.0.0",
+        "canopy/color-ui": "1.0.0 <= v < 2.0.0"
+    },
+    "test-dependencies": {
+        "canopy/test": "1.0.0 <= v < 3.0.0"
+    }
+}

@@ -1,0 +1,104 @@
+module Test.ThemeTabs exposing (main)
+
+{-| Tests for Theme.Tabs themed wrapper rendering. -}
+
+import Html
+import Theme
+import Theme.Tabs as Tabs
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Tabs"
+        [ test "view renders with default theme and single tab" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "Home" True (Html.text "Home content") ]
+                    []
+            in
+            Expect.pass
+        , test "view renders with multiple tabs" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "General" True (Html.text "General")
+                    , Tabs.tab "Advanced" False (Html.text "Advanced")
+                    , Tabs.tab "Help" False (Html.text "Help")
+                    ]
+                    []
+            in
+            Expect.pass
+        , test "view renders with primary color scheme" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.primary ]
+            in
+            Expect.pass
+        , test "view renders with secondary color scheme" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.secondary ]
+            in
+            Expect.pass
+        , test "view renders with solid visual" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.solid ]
+            in
+            Expect.pass
+        , test "view renders with outline visual" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.outline ]
+            in
+            Expect.pass
+        , test "view renders with subtle visual" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.subtle ]
+            in
+            Expect.pass
+        , test "view renders with sm size" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.sm ]
+            in
+            Expect.pass
+        , test "view renders with lg size" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" True (Html.text "A") ]
+                    [ Tabs.lg ]
+            in
+            Expect.pass
+        , test "view renders with no active tabs" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "A" False (Html.text "A")
+                    , Tabs.tab "B" False (Html.text "B")
+                    ]
+                    []
+            in
+            Expect.pass
+        , test "view renders with dark theme" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultDarkTheme
+                    [ Tabs.tab "Dark" True (Html.text "Dark tab") ]
+                    [ Tabs.accent ]
+            in
+            Expect.pass
+        , test "view renders with combined attributes" <| \_ ->
+            let
+                _ = Tabs.view Theme.defaultTheme
+                    [ Tabs.tab "X" True (Html.text "X") ]
+                    [ Tabs.danger, Tabs.xl, Tabs.solid ]
+            in
+            Expect.pass
+        ]

@@ -1,0 +1,355 @@
+module Theme.Splitter exposing
+    ( Attribute, view
+    , horizontal, vertical
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , initialPosition, minSize
+    , htmlAttributes
+    )
+
+{-| Themed resizable split pane component. Renders two regions separated
+by a draggable divider that users can reposition to allocate space between
+the panels.
+
+# View
+@docs Attribute, view
+
+# Orientation
+@docs horizontal, vertical
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Configuration
+@docs initialPosition, minSize
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed splitter. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type Orientation
+    = Horizontal
+    | Vertical
+
+
+type alias Config msg =
+    { orientation : Orientation
+    , size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , position : String
+    , minPanelSize : String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { orientation = Horizontal
+    , size = Recipe.Md
+    , colorScheme = Recipe.Neutral
+    , position = "50%"
+    , minPanelSize = "10%"
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- ORIENTATION
+
+
+{-| Horizontal split with panels side by side. This is the default. -}
+horizontal : Attribute msg
+horizontal =
+    Attribute (\c -> { c | orientation = Horizontal })
+
+
+{-| Vertical split with panels stacked top and bottom. -}
+vertical : Attribute msg
+vertical =
+    Attribute (\c -> { c | orientation = Vertical })
+
+
+-- SIZE
+
+
+{-| Extra-small divider. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small divider. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium divider. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large divider. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large divider. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. This is the default. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- CONFIGURATION
+
+
+{-| Set the initial divider position as a CSS length. Defaults to "50%". -}
+initialPosition : String -> Attribute msg
+initialPosition pos =
+    Attribute (\c -> { c | position = pos })
+
+
+{-| Set the minimum panel size as a CSS length. Defaults to "10%". -}
+minSize : String -> Attribute msg
+minSize value =
+    Attribute (\c -> { c | minPanelSize = value })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the splitter container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed splitter with two panels. The first two `Html.Html`
+arguments are the content of the first and second panels respectively.
+
+    Theme.Splitter.view theme
+        (Html.text "Left panel")
+        (Html.text "Right panel")
+        [ Theme.Splitter.horizontal ]
+-}
+view : Theme -> Html.Html msg -> Html.Html msg -> List (Attribute msg) -> Html.Html msg
+view theme panelA panelB attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        isHorizontal =
+            case config.orientation of
+                Horizontal ->
+                    True
+
+                Vertical ->
+                    False
+
+        direction =
+            if isHorizontal then
+                "row"
+            else
+                "column"
+
+        dividerWidth =
+            dividerSizeForRecipeSize config.size
+
+        dividerCursor =
+            if isHorizontal then
+                "col-resize"
+            else
+                "row-resize"
+
+        dividerColor =
+            schemeColor theme config.colorScheme
+
+        panelAStyle =
+            if isHorizontal then
+                [ Attr.style "width" config.position
+                , Attr.style "min-width" config.minPanelSize
+                ]
+            else
+                [ Attr.style "height" config.position
+                , Attr.style "min-height" config.minPanelSize
+                ]
+
+        panelBStyle =
+            [ Attr.style "flex" "1"
+            , Attr.style "overflow" "auto"
+            ]
+
+        dividerDimension =
+            if isHorizontal then
+                [ Attr.style "width" dividerWidth
+                , Attr.style "height" "100%"
+                ]
+            else
+                [ Attr.style "height" dividerWidth
+                , Attr.style "width" "100%"
+                ]
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" direction
+         , Attr.style "width" "100%"
+         , Attr.style "height" "100%"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.attribute "role" "group"
+         ]
+            ++ config.htmlAttrs
+        )
+        [ Html.div
+            ([ Attr.style "overflow" "auto"
+             , Attr.attribute "role" "region"
+             ]
+                ++ panelAStyle
+            )
+            [ panelA ]
+        , Html.div
+            ([ Attr.style "background-color" dividerColor
+             , Attr.style "cursor" dividerCursor
+             , Attr.style "flex-shrink" "0"
+             , Attr.style "user-select" "none"
+             , Attr.style "display" "flex"
+             , Attr.style "align-items" "center"
+             , Attr.style "justify-content" "center"
+             , Attr.style "transition" theme.transitions.fast
+             , Attr.attribute "role" "separator"
+             , Attr.attribute "aria-orientation"
+                (if isHorizontal then "vertical" else "horizontal")
+             , Attr.tabindex 0
+             ]
+                ++ dividerDimension
+            )
+            [ Html.div
+                [ Attr.style "width" "4px"
+                , Attr.style "height" "20px"
+                , Attr.style "border-radius" theme.radii.full
+                , Attr.style "background-color" theme.colors.fgMuted
+                , Attr.style "opacity" "0.5"
+                ]
+                []
+            ]
+        , Html.div
+            ([ Attr.attribute "role" "region" ] ++ panelBStyle)
+            [ panelB ]
+        ]
+
+
+-- INTERNAL HELPERS
+
+
+dividerSizeForRecipeSize : Recipe.Size -> String
+dividerSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "2px"
+
+        Recipe.Sm ->
+            "4px"
+
+        Recipe.Md ->
+            "6px"
+
+        Recipe.Lg ->
+            "8px"
+
+        Recipe.Xl ->
+            "10px"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.border
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

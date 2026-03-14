@@ -1,0 +1,392 @@
+module Theme.Select exposing
+    ( Attribute, view
+    , Option, option
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , placeholder, disabled, required, label
+    , htmlAttributes
+    )
+
+{-| Themed select dropdown component. Renders a styled trigger button with
+a dropdown list of options.
+
+# View
+@docs Attribute, view
+
+# Options
+@docs Option, option
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Configuration
+@docs placeholder, disabled, required, label
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- OPTION
+
+
+{-| A single select option with a value, display label, and selected state. -}
+type alias Option =
+    { value : String
+    , label : String
+    , isSelected : Bool
+    }
+
+
+{-| Create a select option.
+
+    option "us" "United States" True
+-}
+option : String -> String -> Bool -> Option
+option value optionLabel isSelected =
+    { value = value
+    , label = optionLabel
+    , isSelected = isSelected
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed select. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , placeholderText : String
+    , isDisabled : Bool
+    , isRequired : Bool
+    , labelText : Maybe String
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , placeholderText = "Select an option"
+    , isDisabled = False
+    , isRequired = False
+    , labelText = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small select. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small select. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium select. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large select. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large select. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- CONFIGURATION
+
+
+{-| Set the placeholder text. Defaults to "Select an option". -}
+placeholder : String -> Attribute msg
+placeholder text =
+    Attribute (\c -> { c | placeholderText = text })
+
+
+{-| Mark the select as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Mark the select as required. -}
+required : Attribute msg
+required =
+    Attribute (\c -> { c | isRequired = True })
+
+
+{-| Set a visible label above the select. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the select container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed select. Takes a theme, whether the dropdown is open,
+a list of options, and a list of attributes.
+
+    Theme.Select.view theme False
+        [ Select.option "a" "Alpha" True
+        , Select.option "b" "Beta" False
+        ]
+        [ Select.label "Channel" ]
+-}
+view : Theme -> Bool -> List Option -> List (Attribute msg) -> Html.Html msg
+view theme isOpen options attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        accentColor =
+            schemeColor theme config.colorScheme
+
+        selectedOption =
+            List.filter .isSelected options
+
+        displayText =
+            case selectedOption of
+                sel :: _ ->
+                    sel.label
+
+                [] ->
+                    config.placeholderText
+
+        displayColor =
+            case selectedOption of
+                _ :: _ ->
+                    theme.colors.fg
+
+                [] ->
+                    theme.colors.fgMuted
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.label
+                        [ Attr.style "display" "block"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        , Attr.style "color" theme.colors.fg
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        triggerButton =
+            Html.button
+                [ Attr.style "display" "flex"
+                , Attr.style "align-items" "center"
+                , Attr.style "justify-content" "space-between"
+                , Attr.style "width" "100%"
+                , Attr.style "padding" padding
+                , Attr.style "font-size" fontSize
+                , Attr.style "font-family" theme.typography.family
+                , Attr.style "line-height" theme.typography.lineHeightNormal
+                , Attr.style "color" displayColor
+                , Attr.style "background-color" theme.colors.bg
+                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                , Attr.style "border-radius" borderRadius
+                , Attr.style "cursor"
+                    (if config.isDisabled then "not-allowed" else "pointer")
+                , Attr.style "opacity"
+                    (if config.isDisabled then "0.5" else "1")
+                , Attr.style "transition" theme.transitions.fast
+                , Attr.style "text-align" "left"
+                , Attr.style "box-sizing" "border-box"
+                , Attr.disabled config.isDisabled
+                , Attr.attribute "aria-haspopup" "listbox"
+                , Attr.attribute "aria-expanded" (boolStr isOpen)
+                , Attr.attribute "aria-required" (boolStr config.isRequired)
+                ]
+                [ Html.span [] [ Html.text displayText ]
+                , Html.span
+                    [ Attr.style "font-size" "0.65em"
+                    , Attr.style "color" theme.colors.fgMuted
+                    , Attr.style "margin-left" theme.spacing.sm
+                    ]
+                    [ Html.text (if isOpen then "\u{25B2}" else "\u{25BC}") ]
+                ]
+
+        dropdownList =
+            if isOpen then
+                [ Html.ul
+                    [ Attr.style "position" "absolute"
+                    , Attr.style "top" "100%"
+                    , Attr.style "left" "0"
+                    , Attr.style "right" "0"
+                    , Attr.style "margin" (theme.spacing.xs ++ " 0 0 0")
+                    , Attr.style "padding" theme.spacing.xs
+                    , Attr.style "list-style" "none"
+                    , Attr.style "background-color" theme.colors.bg
+                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                    , Attr.style "border-radius" borderRadius
+                    , Attr.style "box-shadow" theme.shadows.lg
+                    , Attr.style "z-index" "100"
+                    , Attr.style "max-height" "200px"
+                    , Attr.style "overflow-y" "auto"
+                    , Attr.attribute "role" "listbox"
+                    ]
+                    (List.map
+                        (\opt ->
+                            Html.li
+                                [ Attr.style "padding" padding
+                                , Attr.style "font-size" fontSize
+                                , Attr.style "cursor" "pointer"
+                                , Attr.style "border-radius" theme.radii.sm
+                                , Attr.style "color"
+                                    (if opt.isSelected then accentColor else theme.colors.fg)
+                                , Attr.style "background-color"
+                                    (if opt.isSelected then accentColor ++ "1a" else "transparent")
+                                , Attr.style "transition" theme.transitions.fast
+                                , Attr.attribute "role" "option"
+                                , Attr.attribute "aria-selected" (boolStr opt.isSelected)
+                                , Attr.attribute "data-value" opt.value
+                                ]
+                                [ Html.text opt.label ]
+                        )
+                        options
+                    )
+                ]
+            else
+                []
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.style "position" "relative"
+         ]
+            ++ config.htmlAttrs
+        )
+        (labelElement ++ [ triggerButton ] ++ dropdownList)
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs -> "0.125rem 0.375rem"
+        Recipe.Sm -> "0.25rem 0.625rem"
+        Recipe.Md -> "0.5rem 0.75rem"
+        Recipe.Lg -> "0.625rem 1rem"
+        Recipe.Xl -> "0.75rem 1.25rem"
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primary
+        Recipe.Secondary -> theme.colors.secondary
+        Recipe.Accent -> theme.colors.accent
+        Recipe.Neutral -> theme.colors.neutral
+        Recipe.Success -> theme.colors.success
+        Recipe.Warning -> theme.colors.warning
+        Recipe.Danger -> theme.colors.danger
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then "true" else "false"

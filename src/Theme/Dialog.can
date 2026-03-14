@@ -1,0 +1,334 @@
+module Theme.Dialog exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , title, closable
+    , htmlAttributes
+    )
+
+{-| Themed dialog/modal component. Renders a centered overlay dialog with
+a backdrop, title bar, content area, and optional close button.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Options
+@docs title, closable
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed dialog. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , titleText : Maybe String
+    , isClosable : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Neutral
+    , titleText = Nothing
+    , isClosable = True
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small dialog. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small dialog. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium dialog. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large dialog. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large dialog. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. This is the default. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- OPTIONS
+
+
+{-| Set the dialog title text. -}
+title : String -> Attribute msg
+title text =
+    Attribute (\c -> { c | titleText = Just text })
+
+
+{-| Whether the dialog shows a close button. Enabled by default. -}
+closable : Bool -> Attribute msg
+closable value =
+    Attribute (\c -> { c | isClosable = value })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the dialog panel element. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed dialog. Takes a theme, whether the dialog is open,
+the body content, and a list of attributes. When closed, renders nothing.
+
+    Theme.Dialog.view theme True
+        [ Html.p [] [ Html.text "Are you sure?" ] ]
+        [ Theme.Dialog.title "Confirm"
+        , Theme.Dialog.closable True
+        ]
+-}
+view : Theme -> Bool -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
+view theme isOpen children attrs =
+    if not isOpen then
+        Html.text ""
+    else
+        let
+            config =
+                List.foldl applyAttr defaultConfig attrs
+
+            maxWidth =
+                dialogWidthForSize config.size
+
+            padding =
+                paddingForSize config.size
+
+            fontSize =
+                Recipe.sizeToFont config.size
+
+            borderRadius =
+                Recipe.sizeToRadius config.size
+
+            closeBtn =
+                if config.isClosable then
+                    [ Html.button
+                        [ Attr.style "background" "none"
+                        , Attr.style "border" "none"
+                        , Attr.style "color" theme.colors.fgMuted
+                        , Attr.style "cursor" "pointer"
+                        , Attr.style "font-size" "1.25em"
+                        , Attr.style "line-height" "1"
+                        , Attr.style "padding" theme.spacing.xs
+                        , Attr.attribute "aria-label" "Close dialog"
+                        ]
+                        [ Html.text "\u{00D7}" ]
+                    ]
+                else
+                    []
+
+            titleElement =
+                case config.titleText of
+                    Just text ->
+                        [ Html.div
+                            [ Attr.style "display" "flex"
+                            , Attr.style "align-items" "center"
+                            , Attr.style "justify-content" "space-between"
+                            , Attr.style "padding" padding
+                            , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                            ]
+                            ([ Html.h2
+                                [ Attr.style "margin" "0"
+                                , Attr.style "font-size" (Recipe.sizeToFont (nextSize config.size))
+                                , Attr.style "font-weight" theme.typography.weightSemibold
+                                , Attr.style "color" theme.colors.fg
+                                , Attr.style "line-height" theme.typography.lineHeightTight
+                                ]
+                                [ Html.text text ]
+                             ]
+                                ++ closeBtn
+                            )
+                        ]
+
+                    Nothing ->
+                        if config.isClosable then
+                            [ Html.div
+                                [ Attr.style "display" "flex"
+                                , Attr.style "justify-content" "flex-end"
+                                , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
+                                ]
+                                closeBtn
+                            ]
+                        else
+                            []
+
+            bodyElement =
+                Html.div
+                    [ Attr.style "padding" padding
+                    , Attr.style "font-size" fontSize
+                    , Attr.style "color" theme.colors.fg
+                    , Attr.style "line-height" theme.typography.lineHeightNormal
+                    ]
+                    children
+        in
+        Html.div
+            [ Attr.style "position" "fixed"
+            , Attr.style "inset" "0"
+            , Attr.style "z-index" "9999"
+            , Attr.style "display" "flex"
+            , Attr.style "align-items" "center"
+            , Attr.style "justify-content" "center"
+            , Attr.attribute "role" "dialog"
+            , Attr.attribute "aria-modal" "true"
+            , Attr.attribute "aria-label"
+                (case config.titleText of
+                    Just text ->
+                        text
+
+                    Nothing ->
+                        "Dialog"
+                )
+            ]
+            [ Html.div
+                [ Attr.style "position" "absolute"
+                , Attr.style "inset" "0"
+                , Attr.style "background-color" "rgba(0, 0, 0, 0.5)"
+                , Attr.attribute "aria-hidden" "true"
+                ]
+                []
+            , Html.div
+                ([ Attr.style "position" "relative"
+                 , Attr.style "background-color" theme.colors.bg
+                 , Attr.style "border-radius" borderRadius
+                 , Attr.style "box-shadow" theme.shadows.xl
+                 , Attr.style "max-width" maxWidth
+                 , Attr.style "width" "100%"
+                 , Attr.style "max-height" "90vh"
+                 , Attr.style "overflow-y" "auto"
+                 , Attr.style "font-family" theme.typography.family
+                 ]
+                    ++ config.htmlAttrs
+                )
+                (titleElement ++ [ bodyElement ])
+            ]
+
+
+-- INTERNAL HELPERS
+
+
+dialogWidthForSize : Recipe.Size -> String
+dialogWidthForSize size =
+    case size of
+        Recipe.Xs -> "320px"
+        Recipe.Sm -> "400px"
+        Recipe.Md -> "500px"
+        Recipe.Lg -> "640px"
+        Recipe.Xl -> "800px"
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs -> "0.5rem 0.75rem"
+        Recipe.Sm -> "0.75rem 1rem"
+        Recipe.Md -> "1rem 1.25rem"
+        Recipe.Lg -> "1.25rem 1.5rem"
+        Recipe.Xl -> "1.5rem 2rem"
+
+
+nextSize : Recipe.Size -> Recipe.Size
+nextSize size =
+    case size of
+        Recipe.Xs -> Recipe.Sm
+        Recipe.Sm -> Recipe.Md
+        Recipe.Md -> Recipe.Lg
+        Recipe.Lg -> Recipe.Xl
+        Recipe.Xl -> Recipe.Xl

@@ -1,0 +1,347 @@
+module Theme.ColorField exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , placeholder, disabled, required, label
+    , showSwatch
+    , htmlAttributes
+    )
+
+{-| Themed color text input field. Renders a styled text input for entering
+hex color values, optionally showing a color swatch preview next to the
+input.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Options
+@docs placeholder, disabled, required, label, showSwatch
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed color field. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , placeholderText : String
+    , isDisabled : Bool
+    , isRequired : Bool
+    , labelText : Maybe String
+    , hasSwatch : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , placeholderText = "#000000"
+    , isDisabled = False
+    , isRequired = False
+    , labelText = Nothing
+    , hasSwatch = True
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small color field. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small color field. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium color field. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large color field. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large color field. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- OPTIONS
+
+
+{-| Set the placeholder text. Defaults to "#000000". -}
+placeholder : String -> Attribute msg
+placeholder text =
+    Attribute (\c -> { c | placeholderText = text })
+
+
+{-| Mark the color field as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Mark the color field as required. -}
+required : Attribute msg
+required =
+    Attribute (\c -> { c | isRequired = True })
+
+
+{-| Set a visible label above the input. -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
+{-| Show or hide the inline color swatch preview. Enabled by default. -}
+showSwatch : Bool -> Attribute msg
+showSwatch value =
+    Attribute (\c -> { c | hasSwatch = value })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the color field input. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed color field. Takes a theme, the current hex color
+string, and a list of attributes.
+
+    Theme.ColorField.view theme "#3b82f6"
+        [ Theme.ColorField.label "Brand color"
+        , Theme.ColorField.showSwatch True
+        ]
+-}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme value attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        swatchSize =
+            swatchSizeForRecipeSize config.size
+
+        labelElement =
+            case config.labelText of
+                Just text ->
+                    [ Html.label
+                        [ Attr.style "display" "block"
+                        , Attr.style "margin-bottom" theme.spacing.xs
+                        , Attr.style "font-size" fontSize
+                        , Attr.style "font-weight" theme.typography.weightMedium
+                        , Attr.style "color" theme.colors.fg
+                        ]
+                        [ Html.text text ]
+                    ]
+
+                Nothing ->
+                    []
+
+        swatchElement =
+            if config.hasSwatch then
+                [ Html.div
+                    [ Attr.style "width" swatchSize
+                    , Attr.style "height" swatchSize
+                    , Attr.style "border-radius" theme.radii.sm
+                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                    , Attr.style "background-color" value
+                    , Attr.style "flex-shrink" "0"
+                    , Attr.attribute "aria-hidden" "true"
+                    ]
+                    []
+                ]
+            else
+                []
+
+        inputElement =
+            Html.input
+                ([ Attr.type_ "text"
+                 , Attr.value value
+                 , Attr.placeholder config.placeholderText
+                 , Attr.disabled config.isDisabled
+                 , Attr.style "flex" "1"
+                 , Attr.style "min-width" "0"
+                 , Attr.style "padding" padding
+                 , Attr.style "font-size" fontSize
+                 , Attr.style "font-family" theme.typography.familyMono
+                 , Attr.style "line-height" theme.typography.lineHeightNormal
+                 , Attr.style "color" theme.colors.fg
+                 , Attr.style "background-color" theme.colors.bg
+                 , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                 , Attr.style "border-radius" borderRadius
+                 , Attr.style "outline" "none"
+                 , Attr.style "transition" theme.transitions.fast
+                 , Attr.style "opacity"
+                    (if config.isDisabled then "0.5" else "1")
+                 , Attr.style "cursor"
+                    (if config.isDisabled then "not-allowed" else "text")
+                 , Attr.style "box-sizing" "border-box"
+                 , Attr.attribute "aria-label" "Color value"
+                 , Attr.attribute "aria-required" (boolStr config.isRequired)
+                 ]
+                    ++ config.htmlAttrs
+                )
+                []
+    in
+    Html.div
+        [ Attr.style "display" "flex"
+        , Attr.style "flex-direction" "column"
+        , Attr.style "font-family" theme.typography.family
+        ]
+        (labelElement
+            ++ [ Html.div
+                    [ Attr.style "display" "flex"
+                    , Attr.style "align-items" "center"
+                    , Attr.style "gap" theme.spacing.sm
+                    ]
+                    (swatchElement ++ [ inputElement ])
+               ]
+        )
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            "0.125rem 0.375rem"
+
+        Recipe.Sm ->
+            "0.25rem 0.625rem"
+
+        Recipe.Md ->
+            "0.5rem 0.75rem"
+
+        Recipe.Lg ->
+            "0.625rem 1rem"
+
+        Recipe.Xl ->
+            "0.75rem 1.25rem"
+
+
+swatchSizeForRecipeSize : Recipe.Size -> String
+swatchSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "16px"
+
+        Recipe.Sm ->
+            "20px"
+
+        Recipe.Md ->
+            "24px"
+
+        Recipe.Lg ->
+            "28px"
+
+        Recipe.Xl ->
+            "32px"
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then
+        "true"
+    else
+        "false"

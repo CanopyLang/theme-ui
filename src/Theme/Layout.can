@@ -1,0 +1,280 @@
+module Theme.Layout exposing
+    ( stack, hstack, grid, center, divider
+    , StackAttribute, stackGap, stackAlign
+    , HStackAttribute, hstackGap, hstackAlign, hstackJustify
+    , GridAttribute, gridCols, gridGap
+    )
+
+{-| Styled layout helpers that use flexbox and CSS grid for common
+spatial patterns. All helpers apply inline styles referencing theme
+CSS custom properties so they adapt automatically when the theme
+changes.
+
+# Vertical Stack
+@docs stack, StackAttribute, stackGap, stackAlign
+
+# Horizontal Stack
+@docs hstack, HStackAttribute, hstackGap, hstackAlign, hstackJustify
+
+# Grid
+@docs grid, GridAttribute, gridCols, gridGap
+
+# Utilities
+@docs center, divider
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme
+
+
+-- STACK
+
+
+{-| Opaque attribute for configuring a vertical `stack`. -}
+type StackAttribute msg
+    = StackAttribute (StackBuilder msg -> StackBuilder msg)
+
+
+type alias StackBuilder msg =
+    { gap : String
+    , align : String
+    , htmlAttributes : List (Html.Attribute msg)
+    }
+
+
+defaultStackBuilder : StackBuilder msg
+defaultStackBuilder =
+    { gap = Theme.cssVar "spacing-md"
+    , align = "stretch"
+    , htmlAttributes = []
+    }
+
+
+{-| Set the gap between items in a `stack`. Accepts any CSS length
+value or a `Theme.cssVar` reference.
+
+    stack [ stackGap (Theme.cssVar "spacing-lg") ] children
+-}
+stackGap : String -> StackAttribute msg
+stackGap value =
+    StackAttribute (\b -> { b | gap = value })
+
+
+{-| Set the cross-axis alignment of items in a `stack`. Accepts
+standard CSS `align-items` values like "center", "flex-start", etc.
+-}
+stackAlign : String -> StackAttribute msg
+stackAlign value =
+    StackAttribute (\b -> { b | align = value })
+
+
+{-| Vertical flex container. Children are stacked top-to-bottom with
+a configurable gap and alignment.
+
+    stack [ stackGap (Theme.cssVar "spacing-lg") ]
+        [ viewHeader
+        , viewBody
+        , viewFooter
+        ]
+-}
+stack : List (StackAttribute msg) -> List (Html.Html msg) -> Html.Html msg
+stack attrs children =
+    let
+        builder =
+            List.foldl applyStackAttr defaultStackBuilder attrs
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "column"
+         , Attr.style "gap" builder.gap
+         , Attr.style "align-items" builder.align
+         ]
+            ++ builder.htmlAttributes
+        )
+        children
+
+
+applyStackAttr : StackAttribute msg -> StackBuilder msg -> StackBuilder msg
+applyStackAttr (StackAttribute f) builder =
+    f builder
+
+
+-- HSTACK
+
+
+{-| Opaque attribute for configuring a horizontal `hstack`. -}
+type HStackAttribute msg
+    = HStackAttribute (HStackBuilder msg -> HStackBuilder msg)
+
+
+type alias HStackBuilder msg =
+    { gap : String
+    , align : String
+    , justify : String
+    , htmlAttributes : List (Html.Attribute msg)
+    }
+
+
+defaultHStackBuilder : HStackBuilder msg
+defaultHStackBuilder =
+    { gap = Theme.cssVar "spacing-md"
+    , align = "center"
+    , justify = "flex-start"
+    , htmlAttributes = []
+    }
+
+
+{-| Set the gap between items in an `hstack`. -}
+hstackGap : String -> HStackAttribute msg
+hstackGap value =
+    HStackAttribute (\b -> { b | gap = value })
+
+
+{-| Set the cross-axis alignment of items in an `hstack`. Accepts
+standard CSS `align-items` values. -}
+hstackAlign : String -> HStackAttribute msg
+hstackAlign value =
+    HStackAttribute (\b -> { b | align = value })
+
+
+{-| Set the main-axis justification of items in an `hstack`. Accepts
+standard CSS `justify-content` values like "space-between", "center",
+etc. -}
+hstackJustify : String -> HStackAttribute msg
+hstackJustify value =
+    HStackAttribute (\b -> { b | justify = value })
+
+
+{-| Horizontal flex container. Children are laid out left-to-right with
+configurable gap, alignment, and justification.
+
+    hstack [ hstackJustify "space-between" ]
+        [ viewLogo
+        , viewNav
+        ]
+-}
+hstack : List (HStackAttribute msg) -> List (Html.Html msg) -> Html.Html msg
+hstack attrs children =
+    let
+        builder =
+            List.foldl applyHStackAttr defaultHStackBuilder attrs
+    in
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "flex-direction" "row"
+         , Attr.style "gap" builder.gap
+         , Attr.style "align-items" builder.align
+         , Attr.style "justify-content" builder.justify
+         ]
+            ++ builder.htmlAttributes
+        )
+        children
+
+
+applyHStackAttr : HStackAttribute msg -> HStackBuilder msg -> HStackBuilder msg
+applyHStackAttr (HStackAttribute f) builder =
+    f builder
+
+
+-- GRID
+
+
+{-| Opaque attribute for configuring a CSS `grid` container. -}
+type GridAttribute msg
+    = GridAttribute (GridBuilder msg -> GridBuilder msg)
+
+
+type alias GridBuilder msg =
+    { cols : Int
+    , gap : String
+    , htmlAttributes : List (Html.Attribute msg)
+    }
+
+
+defaultGridBuilder : GridBuilder msg
+defaultGridBuilder =
+    { cols = 1
+    , gap = Theme.cssVar "spacing-md"
+    , htmlAttributes = []
+    }
+
+
+{-| Set the number of equal-width columns in the grid.
+
+    grid [ gridCols 3 ] cardList
+-}
+gridCols : Int -> GridAttribute msg
+gridCols n =
+    GridAttribute (\b -> { b | cols = n })
+
+
+{-| Set the gap between grid cells. -}
+gridGap : String -> GridAttribute msg
+gridGap value =
+    GridAttribute (\b -> { b | gap = value })
+
+
+{-| CSS grid container. Lays out children in equal-width columns with
+configurable column count and gap.
+
+    grid [ gridCols 3, gridGap (Theme.cssVar "spacing-lg") ]
+        (List.map viewCard cards)
+-}
+grid : List (GridAttribute msg) -> List (Html.Html msg) -> Html.Html msg
+grid attrs children =
+    let
+        builder =
+            List.foldl applyGridAttr defaultGridBuilder attrs
+    in
+    Html.div
+        ([ Attr.style "display" "grid"
+         , Attr.style "grid-template-columns" ("repeat(" ++ String.fromInt builder.cols ++ ", minmax(0, 1fr))")
+         , Attr.style "gap" builder.gap
+         ]
+            ++ builder.htmlAttributes
+        )
+        children
+
+
+applyGridAttr : GridAttribute msg -> GridBuilder msg -> GridBuilder msg
+applyGridAttr (GridAttribute f) builder =
+    f builder
+
+
+-- UTILITIES
+
+
+{-| Centered container using flexbox. Centers children both
+horizontally and vertically within the available space.
+
+    center [] [ Html.text "Hello" ]
+-}
+center : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+center attrs children =
+    Html.div
+        ([ Attr.style "display" "flex"
+         , Attr.style "align-items" "center"
+         , Attr.style "justify-content" "center"
+         ]
+            ++ attrs
+        )
+        children
+
+
+{-| Themed horizontal divider line. Renders as an `hr` element styled
+with the theme border color.
+
+    divider []
+-}
+divider : List (Html.Attribute msg) -> Html.Html msg
+divider attrs =
+    Html.hr
+        ([ Attr.style "border" "none"
+         , Attr.style "border-top" ("1px solid " ++ Theme.cssVar "border")
+         , Attr.style "margin" (Theme.cssVar "spacing-md" ++ " 0")
+         , Attr.style "width" "100%"
+         ]
+            ++ attrs
+        )
+        []

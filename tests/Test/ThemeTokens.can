@@ -1,0 +1,78 @@
+module Test.ThemeTokens exposing (main)
+
+{-| Tests for Theme.Tokens default values and Theme.cssVarValue lookup. -}
+
+import Theme
+import Theme.Tokens as Tokens
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Tokens"
+        [ describe "defaultColorScale"
+            [ test "bg is white" <| \_ ->
+                Expect.equal Tokens.defaultColorScale.bg "#ffffff"
+            , test "fg is dark gray" <| \_ ->
+                Expect.equal Tokens.defaultColorScale.fg "#111827"
+            , test "primary is blue" <| \_ ->
+                Expect.equal Tokens.defaultColorScale.primary "#3b82f6"
+            , test "primaryFg is white" <| \_ ->
+                Expect.equal Tokens.defaultColorScale.primaryFg "#ffffff"
+            , test "danger is red" <| \_ ->
+                Expect.equal Tokens.defaultColorScale.danger "#ef4444"
+            , test "success is green" <| \_ ->
+                Expect.equal Tokens.defaultColorScale.success "#22c55e"
+            ]
+        , describe "defaultSpacingScale"
+            [ test "xs is 0.25rem" <| \_ ->
+                Expect.equal Tokens.defaultSpacingScale.xs "0.25rem"
+            , test "md is 0.75rem" <| \_ ->
+                Expect.equal Tokens.defaultSpacingScale.md "0.75rem"
+            , test "xxl is 2rem" <| \_ ->
+                Expect.equal Tokens.defaultSpacingScale.xxl "2rem"
+            ]
+        , describe "defaultRadiusScale"
+            [ test "none is 0" <| \_ ->
+                Expect.equal Tokens.defaultRadiusScale.none "0"
+            , test "full is pill" <| \_ ->
+                Expect.equal Tokens.defaultRadiusScale.full "9999px"
+            ]
+        , describe "defaultFontScale"
+            [ test "md is 1rem" <| \_ ->
+                Expect.equal Tokens.defaultFontScale.md "1rem"
+            , test "weightBold is 700" <| \_ ->
+                Expect.equal Tokens.defaultFontScale.weightBold "700"
+            ]
+        , describe "defaultBorderScale"
+            [ test "thin is 1px" <| \_ ->
+                Expect.equal Tokens.defaultBorderScale.thin "1px"
+            , test "none is 0" <| \_ ->
+                Expect.equal Tokens.defaultBorderScale.none "0"
+            ]
+        , describe "cssVarValue"
+            [ test "looks up primary from defaultTheme" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.defaultTheme "primary") "#3b82f6"
+            , test "looks up spacing-md from defaultTheme" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.defaultTheme "spacing-md") "0.75rem"
+            , test "unknown key returns empty string" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.defaultTheme "nonexistent") ""
+            , test "looks up border-thin" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.defaultTheme "border-thin") "1px"
+            , test "looks up shadow-none" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.defaultTheme "shadow-none") "none"
+            ]
+        , describe "cssVar"
+            [ test "wraps name in var() notation" <| \_ ->
+                Expect.equal (Theme.cssVar "primary") "var(--theme-primary)"
+            , test "wraps spacing-md in var() notation" <| \_ ->
+                Expect.equal (Theme.cssVar "spacing-md") "var(--theme-spacing-md)"
+            ]
+        , describe "defaultDarkTheme"
+            [ test "dark bg is near-black" <| \_ ->
+                Expect.equal Theme.defaultDarkTheme.colors.bg "#0a0a0a"
+            , test "dark fg is near-white" <| \_ ->
+                Expect.equal Theme.defaultDarkTheme.colors.fg "#fafafa"
+            ]
+        ]

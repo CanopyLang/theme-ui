@@ -1,0 +1,404 @@
+module Theme.ToggleGroup exposing
+    ( Attribute, view
+    , Item, item
+    , xs, sm, md, lg, xl
+    , primary, secondary, accent, neutral, success, warning, danger
+    , solid, outline, ghost, subtle
+    , multiple
+    , htmlAttributes
+    )
+
+{-| Themed toggle button group. Renders a set of mutually exclusive (or
+multi-select) toggle buttons in a connected horizontal strip.
+
+# View
+@docs Attribute, view
+
+# Items
+@docs Item, item
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# Visual
+@docs solid, outline, ghost, subtle
+
+# Behavior
+@docs multiple
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ITEM
+
+
+{-| A single toggle item with a value, label, and active state. -}
+type alias Item =
+    { value : String
+    , label : String
+    , isActive : Bool
+    }
+
+
+{-| Create a toggle item.
+
+    item "bold" "B" True
+-}
+item : String -> String -> Bool -> Item
+item value label isActive =
+    { value = value
+    , label = label
+    , isActive = isActive
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed toggle group. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    , visual : Recipe.Visual
+    , isMultiple : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , colorScheme = Recipe.Primary
+    , visual = Recipe.Outline
+    , isMultiple = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small toggle group. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small toggle group. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium toggle group. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large toggle group. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large toggle group. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color scheme. This is the default. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Recipe.Primary })
+
+
+{-| Use the secondary color scheme. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Recipe.Secondary })
+
+
+{-| Use the accent color scheme. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Recipe.Accent })
+
+
+{-| Use the neutral color scheme. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Recipe.Neutral })
+
+
+{-| Use the success color scheme. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Recipe.Success })
+
+
+{-| Use the warning color scheme. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Recipe.Warning })
+
+
+{-| Use the danger color scheme. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Recipe.Danger })
+
+
+-- VISUAL
+
+
+{-| Solid visual treatment for active items. -}
+solid : Attribute msg
+solid =
+    Attribute (\c -> { c | visual = Recipe.Solid })
+
+
+{-| Outline visual treatment. This is the default. -}
+outline : Attribute msg
+outline =
+    Attribute (\c -> { c | visual = Recipe.Outline })
+
+
+{-| Ghost visual treatment for active items. -}
+ghost : Attribute msg
+ghost =
+    Attribute (\c -> { c | visual = Recipe.Ghost })
+
+
+{-| Subtle visual treatment for active items. -}
+subtle : Attribute msg
+subtle =
+    Attribute (\c -> { c | visual = Recipe.Subtle })
+
+
+-- BEHAVIOR
+
+
+{-| Allow multiple items to be active simultaneously. -}
+multiple : Attribute msg
+multiple =
+    Attribute (\c -> { c | isMultiple = True })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the toggle group container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed toggle group from a list of items.
+
+    Theme.ToggleGroup.view theme
+        [ ToggleGroup.item "left" "L" True
+        , ToggleGroup.item "center" "C" False
+        , ToggleGroup.item "right" "R" False
+        ]
+        [ ToggleGroup.outline, ToggleGroup.sm ]
+-}
+view : Theme -> List Item -> List (Attribute msg) -> Html.Html msg
+view theme items attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        padding =
+            paddingForSize config.size
+
+        fontSize =
+            Recipe.sizeToFont config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        activeColor =
+            schemeColor theme config.colorScheme
+
+        activeFg =
+            schemeFgColor theme config.colorScheme
+
+        borderColor =
+            theme.colors.border
+
+        itemCount =
+            List.length items
+    in
+    Html.div
+        ([ Attr.style "display" "inline-flex"
+         , Attr.style "font-family" theme.typography.family
+         , Attr.attribute "role" "group"
+         , Attr.attribute "aria-label" "Toggle group"
+         ]
+            ++ config.htmlAttrs
+        )
+        (List.indexedMap
+            (\idx toggleItem ->
+                let
+                    isFirst =
+                        idx == 0
+
+                    isLast =
+                        idx == itemCount - 1
+
+                    radiusTL =
+                        if isFirst then borderRadius else "0"
+
+                    radiusBL =
+                        if isFirst then borderRadius else "0"
+
+                    radiusTR =
+                        if isLast then borderRadius else "0"
+
+                    radiusBR =
+                        if isLast then borderRadius else "0"
+
+                    itemRadius =
+                        radiusTL ++ " " ++ radiusTR ++ " " ++ radiusBR ++ " " ++ radiusBL
+
+                    bgColor =
+                        if toggleItem.isActive then
+                            activeColorForVisual theme config.colorScheme config.visual
+                        else
+                            "transparent"
+
+                    textColor =
+                        if toggleItem.isActive then
+                            activeFgForVisual theme config.colorScheme config.visual
+                        else
+                            theme.colors.fg
+
+                    marginLeft =
+                        if isFirst then
+                            "0"
+                        else
+                            "-" ++ theme.borders.thin
+                in
+                Html.button
+                    [ Attr.style "padding" padding
+                    , Attr.style "font-size" fontSize
+                    , Attr.style "font-family" "inherit"
+                    , Attr.style "font-weight" theme.typography.weightMedium
+                    , Attr.style "line-height" theme.typography.lineHeightTight
+                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ borderColor)
+                    , Attr.style "border-radius" itemRadius
+                    , Attr.style "background-color" bgColor
+                    , Attr.style "color" textColor
+                    , Attr.style "cursor" "pointer"
+                    , Attr.style "margin-left" marginLeft
+                    , Attr.style "position" "relative"
+                    , Attr.style "transition" theme.transitions.fast
+                    , Attr.style "white-space" "nowrap"
+                    , Attr.attribute "aria-pressed" (boolStr toggleItem.isActive)
+                    , Attr.attribute "data-value" toggleItem.value
+                    ]
+                    [ Html.text toggleItem.label ]
+            )
+            items
+        )
+
+
+-- INTERNAL HELPERS
+
+
+paddingForSize : Recipe.Size -> String
+paddingForSize size =
+    case size of
+        Recipe.Xs -> "0.125rem 0.375rem"
+        Recipe.Sm -> "0.25rem 0.625rem"
+        Recipe.Md -> "0.5rem 1rem"
+        Recipe.Lg -> "0.625rem 1.25rem"
+        Recipe.Xl -> "0.75rem 1.5rem"
+
+
+activeColorForVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+activeColorForVisual theme scheme visual =
+    case visual of
+        Recipe.Solid ->
+            schemeColor theme scheme
+
+        Recipe.Outline ->
+            schemeColor theme scheme ++ "1a"
+
+        Recipe.Ghost ->
+            "transparent"
+
+        Recipe.Subtle ->
+            schemeColor theme scheme ++ "1a"
+
+
+activeFgForVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
+activeFgForVisual theme scheme visual =
+    case visual of
+        Recipe.Solid ->
+            schemeFgColor theme scheme
+
+        Recipe.Outline ->
+            schemeColor theme scheme
+
+        Recipe.Ghost ->
+            schemeColor theme scheme
+
+        Recipe.Subtle ->
+            schemeColor theme scheme
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primary
+        Recipe.Secondary -> theme.colors.secondary
+        Recipe.Accent -> theme.colors.accent
+        Recipe.Neutral -> theme.colors.neutral
+        Recipe.Success -> theme.colors.success
+        Recipe.Warning -> theme.colors.warning
+        Recipe.Danger -> theme.colors.danger
+
+
+schemeFgColor : Theme -> Recipe.ColorScheme -> String
+schemeFgColor theme scheme =
+    case scheme of
+        Recipe.Primary -> theme.colors.primaryFg
+        Recipe.Secondary -> theme.colors.secondaryFg
+        Recipe.Accent -> theme.colors.accentFg
+        Recipe.Neutral -> theme.colors.neutralFg
+        Recipe.Success -> theme.colors.successFg
+        Recipe.Warning -> theme.colors.warningFg
+        Recipe.Danger -> theme.colors.dangerFg
+
+
+boolStr : Bool -> String
+boolStr val =
+    if val then "true" else "false"

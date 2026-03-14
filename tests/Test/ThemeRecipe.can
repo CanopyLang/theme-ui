@@ -1,0 +1,76 @@
+module Test.ThemeRecipe exposing (main)
+
+{-| Tests for Theme.Recipe type helpers and mapping functions. -}
+
+import Theme
+import Theme.Recipe as Recipe
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Recipe"
+        [ describe "sizeClass"
+            [ test "Xs maps to size-xs" <| \_ ->
+                Expect.equal (Recipe.sizeClass Recipe.Xs) "size-xs"
+            , test "Sm maps to size-sm" <| \_ ->
+                Expect.equal (Recipe.sizeClass Recipe.Sm) "size-sm"
+            , test "Md maps to size-md" <| \_ ->
+                Expect.equal (Recipe.sizeClass Recipe.Md) "size-md"
+            , test "Lg maps to size-lg" <| \_ ->
+                Expect.equal (Recipe.sizeClass Recipe.Lg) "size-lg"
+            , test "Xl maps to size-xl" <| \_ ->
+                Expect.equal (Recipe.sizeClass Recipe.Xl) "size-xl"
+            ]
+        , describe "visualClass"
+            [ test "Solid maps to visual-solid" <| \_ ->
+                Expect.equal (Recipe.visualClass Recipe.Solid) "visual-solid"
+            , test "Outline maps to visual-outline" <| \_ ->
+                Expect.equal (Recipe.visualClass Recipe.Outline) "visual-outline"
+            , test "Ghost maps to visual-ghost" <| \_ ->
+                Expect.equal (Recipe.visualClass Recipe.Ghost) "visual-ghost"
+            , test "Subtle maps to visual-subtle" <| \_ ->
+                Expect.equal (Recipe.visualClass Recipe.Subtle) "visual-subtle"
+            ]
+        , describe "colorSchemeClass"
+            [ test "Primary maps to color-primary" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Primary) "color-primary"
+            , test "Danger maps to color-danger" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Danger) "color-danger"
+            , test "Neutral maps to color-neutral" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Neutral) "color-neutral"
+            , test "Success maps to color-success" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Success) "color-success"
+            , test "Warning maps to color-warning" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Warning) "color-warning"
+            , test "Secondary maps to color-secondary" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Secondary) "color-secondary"
+            , test "Accent maps to color-accent" <| \_ ->
+                Expect.equal (Recipe.colorSchemeClass Recipe.Accent) "color-accent"
+            ]
+        , describe "sizeToSpacing"
+            [ test "Xs uses spacing-xs css var" <| \_ ->
+                Expect.equal (Recipe.sizeToSpacing Recipe.Xs) (Theme.cssVar "spacing-xs")
+            , test "Md uses spacing-md css var" <| \_ ->
+                Expect.equal (Recipe.sizeToSpacing Recipe.Md) (Theme.cssVar "spacing-md")
+            , test "Xl uses spacing-xl css var" <| \_ ->
+                Expect.equal (Recipe.sizeToSpacing Recipe.Xl) (Theme.cssVar "spacing-xl")
+            ]
+        , describe "sizeToFont"
+            [ test "Xs uses font-xs css var" <| \_ ->
+                Expect.equal (Recipe.sizeToFont Recipe.Xs) (Theme.cssVar "font-xs")
+            , test "Md uses font-md css var" <| \_ ->
+                Expect.equal (Recipe.sizeToFont Recipe.Md) (Theme.cssVar "font-md")
+            , test "Xl uses font-xl css var" <| \_ ->
+                Expect.equal (Recipe.sizeToFont Recipe.Xl) (Theme.cssVar "font-xl")
+            ]
+        , describe "sizeToRadius"
+            [ test "Xs uses radius-sm css var" <| \_ ->
+                Expect.equal (Recipe.sizeToRadius Recipe.Xs) (Theme.cssVar "radius-sm")
+            , test "Md uses radius-md css var" <| \_ ->
+                Expect.equal (Recipe.sizeToRadius Recipe.Md) (Theme.cssVar "radius-md")
+            , test "Xl uses radius-xl css var" <| \_ ->
+                Expect.equal (Recipe.sizeToRadius Recipe.Xl) (Theme.cssVar "radius-xl")
+            ]
+        ]

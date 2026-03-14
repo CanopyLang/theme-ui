@@ -1,0 +1,254 @@
+module Test.Button exposing (main)
+
+import Theme
+import Theme.Button as Button
+import Html
+import Html.Attributes
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Button"
+        [ renderTests
+        , colorSchemeTests
+        , sizeTests
+        , visualTests
+        , stateTests
+        , contentTests
+        , combinedTests
+        ]
+
+
+renderTests : Test
+renderTests =
+    describe "view"
+        [ test "renders with default theme" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Click" []
+            in
+            Expect.pass
+        , test "renders with dark theme" <| \_ ->
+            let
+                _ = Button.view Theme.defaultDarkTheme "Click" []
+            in
+            Expect.pass
+        , test "renders with empty label" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "" []
+            in
+            Expect.pass
+        ]
+
+
+colorSchemeTests : Test
+colorSchemeTests =
+    describe "color schemes"
+        [ test "primary variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Save" [ Button.primary ]
+            in
+            Expect.pass
+        , test "secondary variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Cancel" [ Button.secondary ]
+            in
+            Expect.pass
+        , test "accent variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Highlight" [ Button.accent ]
+            in
+            Expect.pass
+        , test "neutral variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Neutral" [ Button.neutral ]
+            in
+            Expect.pass
+        , test "success variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Confirm" [ Button.success ]
+            in
+            Expect.pass
+        , test "warning variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Caution" [ Button.warning ]
+            in
+            Expect.pass
+        , test "danger variant" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Delete" [ Button.danger ]
+            in
+            Expect.pass
+        ]
+
+
+sizeTests : Test
+sizeTests =
+    describe "sizes"
+        [ test "xs size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "XS" [ Button.xs ]
+            in
+            Expect.pass
+        , test "sm size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "SM" [ Button.sm ]
+            in
+            Expect.pass
+        , test "md size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "MD" [ Button.md ]
+            in
+            Expect.pass
+        , test "lg size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "LG" [ Button.lg ]
+            in
+            Expect.pass
+        , test "xl size" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "XL" [ Button.xl ]
+            in
+            Expect.pass
+        ]
+
+
+visualTests : Test
+visualTests =
+    describe "visual treatments"
+        [ test "solid visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Solid" [ Button.solid ]
+            in
+            Expect.pass
+        , test "outline visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Outline" [ Button.outline ]
+            in
+            Expect.pass
+        , test "ghost visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Ghost" [ Button.ghost ]
+            in
+            Expect.pass
+        , test "subtle visual" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Subtle" [ Button.subtle ]
+            in
+            Expect.pass
+        ]
+
+
+stateTests : Test
+stateTests =
+    describe "state modifiers"
+        [ test "disabled" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Disabled" [ Button.disabled ]
+            in
+            Expect.pass
+        , test "loading" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Loading..." [ Button.loading ]
+            in
+            Expect.pass
+        , test "with onClick" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Go" [ Button.onClick "clicked" ]
+            in
+            Expect.pass
+        , test "disabled with onClick does not crash" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "No"
+                        [ Button.disabled, Button.onClick "nope" ]
+            in
+            Expect.pass
+        , test "loading with onClick does not crash" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Wait"
+                        [ Button.loading, Button.onClick "nope" ]
+            in
+            Expect.pass
+        ]
+
+
+contentTests : Test
+contentTests =
+    describe "content modifiers"
+        [ test "with left icon" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Add"
+                        [ Button.icon (Html.text "+") ]
+            in
+            Expect.pass
+        , test "with right icon" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Next"
+                        [ Button.iconRight (Html.text ">") ]
+            in
+            Expect.pass
+        , test "with both icons" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Navigate"
+                        [ Button.icon (Html.text "<")
+                        , Button.iconRight (Html.text ">")
+                        ]
+            in
+            Expect.pass
+        , test "with html attributes" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Custom"
+                        [ Button.htmlAttributes
+                            [ Html.Attributes.id "my-btn" ]
+                        ]
+            in
+            Expect.pass
+        ]
+
+
+combinedTests : Test
+combinedTests =
+    describe "combined attributes"
+        [ test "all attribute types combined" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Submit"
+                        [ Button.primary
+                        , Button.lg
+                        , Button.solid
+                        , Button.onClick "submit"
+                        ]
+            in
+            Expect.pass
+        , test "danger outline with icon" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Remove"
+                        [ Button.danger
+                        , Button.outline
+                        , Button.sm
+                        , Button.icon (Html.text "x")
+                        ]
+            in
+            Expect.pass
+        , test "ghost neutral with html attrs" <| \_ ->
+            let
+                _ = Button.view Theme.defaultDarkTheme "More"
+                        [ Button.neutral
+                        , Button.ghost
+                        , Button.xs
+                        , Button.htmlAttributes
+                            [ Html.Attributes.class "extra" ]
+                        ]
+            in
+            Expect.pass
+        , test "subtle success loading" <| \_ ->
+            let
+                _ = Button.view Theme.defaultTheme "Processing"
+                        [ Button.success
+                        , Button.subtle
+                        , Button.loading
+                        , Button.xl
+                        ]
+            in
+            Expect.pass
+        ]

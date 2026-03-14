@@ -1,0 +1,228 @@
+module Theme.Separator exposing
+    ( Attribute, view
+    , vertical, decorative
+    , primary, secondary, accent, neutral, success, warning, danger
+    , htmlAttributes
+    )
+
+{-| Themed separator component for visually dividing content sections.
+Renders an `<hr>` (horizontal) or a vertical `<div>` with correct
+`role="separator"` and ARIA orientation.
+
+# View
+@docs Attribute, view
+
+# Orientation
+@docs vertical
+
+# Semantics
+@docs decorative
+
+# Color Scheme
+@docs primary, secondary, accent, neutral, success, warning, danger
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed separator. -}
+type Attribute msg
+    = Attribute (SeparatorConfig msg -> SeparatorConfig msg)
+
+
+type alias SeparatorConfig msg =
+    { isVertical : Bool
+    , isDecorative : Bool
+    , colorScheme : Maybe Recipe.ColorScheme
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : SeparatorConfig msg
+defaultConfig =
+    { isVertical = False
+    , isDecorative = False
+    , colorScheme = Nothing
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> SeparatorConfig msg -> SeparatorConfig msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- ORIENTATION
+
+
+{-| Render the separator as a vertical line instead of horizontal. -}
+vertical : Attribute msg
+vertical =
+    Attribute (\c -> { c | isVertical = True })
+
+
+-- SEMANTICS
+
+
+{-| Mark the separator as purely decorative. This sets
+`aria-hidden="true"` and removes the separator role, so assistive
+technology ignores it. -}
+decorative : Attribute msg
+decorative =
+    Attribute (\c -> { c | isDecorative = True })
+
+
+-- COLOR SCHEME
+
+
+{-| Use the primary color for the separator line. -}
+primary : Attribute msg
+primary =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Primary })
+
+
+{-| Use the secondary color for the separator line. -}
+secondary : Attribute msg
+secondary =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Secondary })
+
+
+{-| Use the accent color for the separator line. -}
+accent : Attribute msg
+accent =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Accent })
+
+
+{-| Use the neutral color for the separator line. By default the theme
+border color is used, which is similar to neutral. -}
+neutral : Attribute msg
+neutral =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Neutral })
+
+
+{-| Use the success color for the separator line. -}
+success : Attribute msg
+success =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Success })
+
+
+{-| Use the warning color for the separator line. -}
+warning : Attribute msg
+warning =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Warning })
+
+
+{-| Use the danger color for the separator line. -}
+danger : Attribute msg
+danger =
+    Attribute (\c -> { c | colorScheme = Just Recipe.Danger })
+
+
+{-| Add raw HTML attributes to the separator element. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed separator. The first argument is the theme and the
+second is a list of attributes.
+
+    Theme.Separator.view theme
+        [ Theme.Separator.decorative ]
+-}
+view : Theme -> List (Attribute msg) -> Html.Html msg
+view theme attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        lineColor =
+            resolveColor theme config.colorScheme
+
+        ariaAttrs =
+            if config.isDecorative then
+                [ Attr.attribute "aria-hidden" "true" ]
+            else
+                [ Attr.attribute "role" "separator"
+                , Attr.attribute "aria-orientation"
+                    (if config.isVertical then
+                        "vertical"
+                     else
+                        "horizontal"
+                    )
+                ]
+    in
+    if config.isVertical then
+        Html.div
+            (ariaAttrs
+                ++ [ Attr.style "display" "inline-block"
+                   , Attr.style "width" theme.borders.thin
+                   , Attr.style "align-self" "stretch"
+                   , Attr.style "min-height" "1em"
+                   , Attr.style "background-color" lineColor
+                   , Attr.style "margin" ("0 " ++ theme.spacing.sm)
+                   ]
+                ++ config.htmlAttrs
+            )
+            []
+    else
+        Html.hr
+            (ariaAttrs
+                ++ [ Attr.style "border" "none"
+                   , Attr.style "border-top" (theme.borders.thin ++ " solid " ++ lineColor)
+                   , Attr.style "margin" (theme.spacing.md ++ " 0")
+                   , Attr.style "width" "100%"
+                   ]
+                ++ config.htmlAttrs
+            )
+            []
+
+
+-- HELPERS
+
+
+resolveColor : Theme -> Maybe Recipe.ColorScheme -> String
+resolveColor theme maybeScheme =
+    case maybeScheme of
+        Nothing ->
+            theme.colors.border
+
+        Just scheme ->
+            schemeColor theme scheme
+
+
+schemeColor : Theme -> Recipe.ColorScheme -> String
+schemeColor theme scheme =
+    case scheme of
+        Recipe.Primary ->
+            theme.colors.primary
+
+        Recipe.Secondary ->
+            theme.colors.secondary
+
+        Recipe.Accent ->
+            theme.colors.accent
+
+        Recipe.Neutral ->
+            theme.colors.neutral
+
+        Recipe.Success ->
+            theme.colors.success
+
+        Recipe.Warning ->
+            theme.colors.warning
+
+        Recipe.Danger ->
+            theme.colors.danger

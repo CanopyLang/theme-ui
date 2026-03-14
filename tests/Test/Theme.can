@@ -1,0 +1,153 @@
+module Test.Theme exposing (main)
+
+import Theme
+import Theme.Tokens as Tokens
+import Html
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme"
+        [ defaultThemeTests
+        , defaultDarkThemeTests
+        , providerTests
+        , cssVarTests
+        , cssVarValueTests
+        ]
+
+
+defaultThemeTests : Test
+defaultThemeTests =
+    describe "defaultTheme"
+        [ test "has non-empty primary color" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.primary ""
+        , test "has non-empty bg color" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.bg ""
+        , test "has non-empty fg color" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.fg ""
+        , test "uses default color scale for primary" <| \_ ->
+            Expect.equal Theme.defaultTheme.colors.primary Tokens.defaultColorScale.primary
+        , test "uses default spacing scale" <| \_ ->
+            Expect.equal Theme.defaultTheme.spacing.md Tokens.defaultSpacingScale.md
+        , test "uses default radius scale" <| \_ ->
+            Expect.equal Theme.defaultTheme.radii.md Tokens.defaultRadiusScale.md
+        , test "uses default font scale" <| \_ ->
+            Expect.equal Theme.defaultTheme.typography.family Tokens.defaultFontScale.family
+        , test "uses default shadow scale" <| \_ ->
+            Expect.equal Theme.defaultTheme.shadows.md Tokens.defaultShadowScale.md
+        , test "uses default border scale" <| \_ ->
+            Expect.equal Theme.defaultTheme.borders.thin Tokens.defaultBorderScale.thin
+        , test "uses default transition scale" <| \_ ->
+            Expect.equal Theme.defaultTheme.transitions.normal Tokens.defaultTransitionScale.normal
+        ]
+
+
+defaultDarkThemeTests : Test
+defaultDarkThemeTests =
+    describe "defaultDarkTheme"
+        [ test "has non-empty primary color" <| \_ ->
+            Expect.notEqual Theme.defaultDarkTheme.colors.primary ""
+        , test "bg differs from light theme" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.bg Theme.defaultDarkTheme.colors.bg
+        , test "fg differs from light theme" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.colors.fg Theme.defaultDarkTheme.colors.fg
+        , test "dark bg starts with #" <| \_ ->
+            Expect.true "dark bg should start with #"
+                (String.startsWith "#" Theme.defaultDarkTheme.colors.bg)
+        , test "dark fg is light color" <| \_ ->
+            Expect.equal Theme.defaultDarkTheme.colors.fg "#fafafa"
+        , test "dark bg is dark color" <| \_ ->
+            Expect.equal Theme.defaultDarkTheme.colors.bg "#0a0a0a"
+        , test "dark shadows differ from light shadows" <| \_ ->
+            Expect.notEqual Theme.defaultTheme.shadows.md Theme.defaultDarkTheme.shadows.md
+        , test "shares spacing scale with light theme" <| \_ ->
+            Expect.equal Theme.defaultTheme.spacing Theme.defaultDarkTheme.spacing
+        , test "shares radius scale with light theme" <| \_ ->
+            Expect.equal Theme.defaultTheme.radii Theme.defaultDarkTheme.radii
+        , test "shares typography scale with light theme" <| \_ ->
+            Expect.equal Theme.defaultTheme.typography Theme.defaultDarkTheme.typography
+        ]
+
+
+providerTests : Test
+providerTests =
+    describe "provider"
+        [ test "renders with default theme and children" <| \_ ->
+            let
+                _ = Theme.provider Theme.defaultTheme [ Html.text "content" ]
+            in
+            Expect.pass
+        , test "renders with dark theme and children" <| \_ ->
+            let
+                _ = Theme.provider Theme.defaultDarkTheme [ Html.text "dark content" ]
+            in
+            Expect.pass
+        , test "renders with empty children" <| \_ ->
+            let
+                _ = Theme.provider Theme.defaultTheme []
+            in
+            Expect.pass
+        , test "renders with multiple children" <| \_ ->
+            let
+                _ = Theme.provider Theme.defaultTheme
+                        [ Html.text "one"
+                        , Html.div [] []
+                        , Html.text "three"
+                        ]
+            in
+            Expect.pass
+        ]
+
+
+cssVarTests : Test
+cssVarTests =
+    describe "cssVar"
+        [ test "produces var() syntax for primary" <| \_ ->
+            Expect.equal (Theme.cssVar "primary") "var(--theme-primary)"
+        , test "produces var() syntax for spacing-md" <| \_ ->
+            Expect.equal (Theme.cssVar "spacing-md") "var(--theme-spacing-md)"
+        , test "produces var() syntax for bg" <| \_ ->
+            Expect.equal (Theme.cssVar "bg") "var(--theme-bg)"
+        , test "produces var() syntax for font-family" <| \_ ->
+            Expect.equal (Theme.cssVar "font-family") "var(--theme-font-family)"
+        , test "produces var() syntax for shadow-lg" <| \_ ->
+            Expect.equal (Theme.cssVar "shadow-lg") "var(--theme-shadow-lg)"
+        , test "handles arbitrary names" <| \_ ->
+            Expect.equal (Theme.cssVar "custom-token") "var(--theme-custom-token)"
+        ]
+
+
+cssVarValueTests : Test
+cssVarValueTests =
+    describe "cssVarValue"
+        [ test "resolves primary to theme color" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "primary") "#3b82f6"
+        , test "resolves spacing-md to theme spacing" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "spacing-md") "0.75rem"
+        , test "resolves bg to theme bg" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "bg") "#ffffff"
+        , test "resolves fg to theme fg" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "fg") "#111827"
+        , test "resolves radius-md to theme radius" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "radius-md") "0.375rem"
+        , test "resolves font-family to theme font" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "font-family")
+                Tokens.defaultFontScale.family
+        , test "resolves shadow-none to none" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "shadow-none") "none"
+        , test "resolves border-thin to 1px" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "border-thin") "1px"
+        , test "resolves transition-fast to fast timing" <| \_ ->
+            Expect.equal
+                (Theme.cssVarValue Theme.defaultTheme "transition-fast")
+                Tokens.defaultTransitionScale.fast
+        , test "unrecognized name returns empty string" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultTheme "nonexistent") ""
+        , test "resolves dark theme primary differently" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultDarkTheme "primary") "#60a5fa"
+        , test "resolves dark theme bg" <| \_ ->
+            Expect.equal (Theme.cssVarValue Theme.defaultDarkTheme "bg") "#0a0a0a"
+        ]

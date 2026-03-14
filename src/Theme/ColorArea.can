@@ -1,0 +1,235 @@
+module Theme.ColorArea exposing
+    ( Attribute, view
+    , xs, sm, md, lg, xl
+    , disabled
+    , htmlAttributes
+    )
+
+{-| Themed 2D color area component. Renders a rectangular gradient surface
+where the X axis maps to one color channel and the Y axis maps to another,
+with a draggable thumb for selection.
+
+# View
+@docs Attribute, view
+
+# Size
+@docs xs, sm, md, lg, xl
+
+# State
+@docs disabled
+
+# HTML
+@docs htmlAttributes
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring a themed color area. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+type alias Config msg =
+    { size : Recipe.Size
+    , isDisabled : Bool
+    , htmlAttrs : List (Html.Attribute msg)
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { size = Recipe.Md
+    , isDisabled = False
+    , htmlAttrs = []
+    }
+
+
+applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr (Attribute f) config =
+    f config
+
+
+-- SIZE
+
+
+{-| Extra-small color area. -}
+xs : Attribute msg
+xs =
+    Attribute (\c -> { c | size = Recipe.Xs })
+
+
+{-| Small color area. -}
+sm : Attribute msg
+sm =
+    Attribute (\c -> { c | size = Recipe.Sm })
+
+
+{-| Medium color area. This is the default. -}
+md : Attribute msg
+md =
+    Attribute (\c -> { c | size = Recipe.Md })
+
+
+{-| Large color area. -}
+lg : Attribute msg
+lg =
+    Attribute (\c -> { c | size = Recipe.Lg })
+
+
+{-| Extra-large color area. -}
+xl : Attribute msg
+xl =
+    Attribute (\c -> { c | size = Recipe.Xl })
+
+
+-- STATE
+
+
+{-| Mark the color area as disabled. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+-- HTML
+
+
+{-| Add raw HTML attributes to the color area container. -}
+htmlAttributes : List (Html.Attribute msg) -> Attribute msg
+htmlAttributes attrs =
+    Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
+
+
+-- VIEW
+
+
+{-| Render a themed 2D color area. Takes a theme, the current hue (0-360),
+the X position (0.0-1.0 for saturation), the Y position (0.0-1.0 for
+brightness), and a list of attributes.
+
+    Theme.ColorArea.view theme 200 0.8 0.6 []
+-}
+view : Theme -> Int -> Float -> Float -> List (Attribute msg) -> Html.Html msg
+view theme hue xPos yPos attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+
+        areaSize =
+            areaSizeForRecipeSize config.size
+
+        borderRadius =
+            Recipe.sizeToRadius config.size
+
+        hueStr =
+            String.fromInt hue
+
+        xPercent =
+            String.fromFloat (xPos * 100) ++ "%"
+
+        yPercent =
+            String.fromFloat ((1.0 - yPos) * 100) ++ "%"
+
+        thumbSize =
+            thumbSizeForRecipeSize config.size
+    in
+    Html.div
+        ([ Attr.style "position" "relative"
+         , Attr.style "width" areaSize
+         , Attr.style "height" areaSize
+         , Attr.style "border-radius" borderRadius
+         , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+         , Attr.style "overflow" "hidden"
+         , Attr.style "cursor"
+            (if config.isDisabled then "not-allowed" else "crosshair")
+         , Attr.style "opacity"
+            (if config.isDisabled then "0.5" else "1")
+         , Attr.style "user-select" "none"
+         , Attr.style "touch-action" "none"
+         , Attr.attribute "role" "slider"
+         , Attr.attribute "aria-label" "Color area"
+         , Attr.attribute "aria-valuetext" ("Hue " ++ hueStr ++ ", saturation " ++ String.fromFloat xPos ++ ", brightness " ++ String.fromFloat yPos)
+         , Attr.tabindex 0
+         ]
+            ++ config.htmlAttrs
+        )
+        [ Html.div
+            [ Attr.style "position" "absolute"
+            , Attr.style "inset" "0"
+            , Attr.style "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
+            ]
+            []
+        , Html.div
+            [ Attr.style "position" "absolute"
+            , Attr.style "inset" "0"
+            , Attr.style "background" "linear-gradient(to right, white, transparent)"
+            ]
+            []
+        , Html.div
+            [ Attr.style "position" "absolute"
+            , Attr.style "inset" "0"
+            , Attr.style "background" "linear-gradient(to top, black, transparent)"
+            ]
+            []
+        , Html.div
+            [ Attr.style "position" "absolute"
+            , Attr.style "left" xPercent
+            , Attr.style "top" yPercent
+            , Attr.style "width" thumbSize
+            , Attr.style "height" thumbSize
+            , Attr.style "border-radius" theme.radii.full
+            , Attr.style "border" "2px solid white"
+            , Attr.style "box-shadow" ("0 0 0 1px rgba(0,0,0,0.3), " ++ theme.shadows.sm)
+            , Attr.style "transform" "translate(-50%, -50%)"
+            , Attr.style "pointer-events" "none"
+            ]
+            []
+        ]
+
+
+-- INTERNAL HELPERS
+
+
+areaSizeForRecipeSize : Recipe.Size -> String
+areaSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "120px"
+
+        Recipe.Sm ->
+            "160px"
+
+        Recipe.Md ->
+            "200px"
+
+        Recipe.Lg ->
+            "256px"
+
+        Recipe.Xl ->
+            "320px"
+
+
+thumbSizeForRecipeSize : Recipe.Size -> String
+thumbSizeForRecipeSize size =
+    case size of
+        Recipe.Xs ->
+            "12px"
+
+        Recipe.Sm ->
+            "14px"
+
+        Recipe.Md ->
+            "16px"
+
+        Recipe.Lg ->
+            "18px"
+
+        Recipe.Xl ->
+            "20px"

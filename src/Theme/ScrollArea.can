@@ -1,0 +1,120 @@
+module Theme.ScrollArea exposing
+    ( Attribute
+    , view
+    , content, orientation, scrollbarVisibility
+    )
+
+{-| Themed scroll area wrapping `Ui.ScrollArea` with visual styling
+from the design system.
+
+Renders a scrollable viewport with a custom-styled scrollbar track,
+themed with colors, borders, and radii from the design system. This is
+a stateless component - no `toMsg` or `State` needed.
+
+# View
+@docs view
+
+# Attributes
+@docs Attribute, content, orientation, scrollbarVisibility
+-}
+
+import Html
+import Html.Attributes as Attr
+import Theme exposing (Theme)
+import Theme.Recipe as Recipe
+import Ui.ScrollArea as ScrollArea
+
+
+-- CONFIG
+
+
+type alias Config msg =
+    { content : List (Html.Html msg)
+    , orientation : ScrollArea.Orientation
+    , scrollbarVisibility : ScrollArea.ScrollbarVisibility
+    }
+
+
+defaultConfig : Config msg
+defaultConfig =
+    { content = []
+    , orientation = ScrollArea.Vertical
+    , scrollbarVisibility = ScrollArea.Auto
+    }
+
+
+-- ATTRIBUTE
+
+
+{-| Opaque attribute for configuring themed scroll area. -}
+type Attribute msg
+    = Attribute (Config msg -> Config msg)
+
+
+{-| Set the scrollable content. -}
+content : List (Html.Html msg) -> Attribute msg
+content c =
+    Attribute (\cfg -> { cfg | content = c })
+
+
+{-| Set the scroll orientation. -}
+orientation : ScrollArea.Orientation -> Attribute msg
+orientation o =
+    Attribute (\cfg -> { cfg | orientation = o })
+
+
+{-| Set the scrollbar visibility mode. -}
+scrollbarVisibility : ScrollArea.ScrollbarVisibility -> Attribute msg
+scrollbarVisibility v =
+    Attribute (\cfg -> { cfg | scrollbarVisibility = v })
+
+
+-- VIEW
+
+
+{-| Render a themed scroll area. Since `Ui.ScrollArea` is stateless,
+this component takes no `toMsg` or `State` arguments. -}
+view : Theme -> String -> List (Attribute msg) -> Html.Html msg
+view theme id attrs =
+    let
+        config =
+            List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
+
+        simpleAttrs =
+            [ ScrollArea.simpleOrientation config.orientation
+            , ScrollArea.simpleScrollbarVisibility config.scrollbarVisibility
+            , ScrollArea.simpleContent config.content
+            , ScrollArea.simpleRenderViewport (themedViewport theme)
+            , ScrollArea.simpleRenderScrollbar (themedScrollbar theme)
+            ]
+    in
+    ScrollArea.simple id simpleAttrs
+
+
+-- STYLES
+
+
+themedViewport : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedViewport theme htmlAttrs children =
+    let
+        styles =
+            [ Attr.style "font-family" theme.typography.family
+            , Attr.style "font-size" theme.typography.md
+            , Attr.style "color" theme.colors.fg
+            , Attr.style "background-color" theme.colors.bg
+            ]
+    in
+    Html.div (htmlAttrs ++ styles) children
+
+
+themedScrollbar : Theme -> List (Html.Attribute msg) -> Html.Html msg
+themedScrollbar theme htmlAttrs =
+    let
+        styles =
+            [ Attr.style "width" "8px"
+            , Attr.style "background-color" theme.colors.bgMuted
+            , Attr.style "border-radius" theme.radii.full
+            , Attr.style "transition" theme.transitions.fast
+            ]
+    in
+    Html.div (htmlAttrs ++ styles) []
