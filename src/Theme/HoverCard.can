@@ -4,7 +4,8 @@ module Theme.HoverCard exposing
     )
 
 {-| Themed hover card wrapping `Ui.HoverCard` with visual styling from
-the design system.
+the design system. Styling is driven entirely by CSS custom properties —
+no Theme record needed.
 
 Renders a hover-triggered floating card with interactive content.
 Unlike Tooltip, HoverCard uses `role="dialog"` because its content can
@@ -18,10 +19,11 @@ border radius.
 @docs trigger, content
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.HoverCard as HoverCard
 
 
@@ -64,25 +66,25 @@ content html =
 -- VIEW
 
 
-{-| Render a themed hover card. Takes a theme, unique id, message
+{-| Render a themed hover card. Takes a unique id, message
 wrapper, configuration attributes, and component state.
 
-    Theme.HoverCard.view theme "user-card" HoverCardMsg
+    Theme.HoverCard.view "user-card" HoverCardMsg
         [ Theme.HoverCard.trigger (Html.text "@username")
         , Theme.HoverCard.content userProfileHtml
         ]
         model.hoverCardState
 -}
-view : Theme -> String -> (HoverCard.Msg -> msg) -> List (Attribute msg) -> HoverCard.State -> Html.Html msg
-view theme id toMsg attrs state =
+view : String -> (HoverCard.Msg -> msg) -> List (Attribute msg) -> HoverCard.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
 
         simpleAttrs =
             [ HoverCard.simpleOnMsg toMsg
-            , HoverCard.simpleRenderTrigger (themedTrigger theme config)
-            , HoverCard.simpleRenderContent (themedContent theme config)
+            , HoverCard.simpleRenderTrigger (themedTrigger config)
+            , HoverCard.simpleRenderContent (themedContent config)
             ]
                 ++ triggerAttr config
                 ++ contentAttr config
@@ -113,15 +115,17 @@ contentAttr config =
 -- STYLES
 
 
-themedTrigger : Theme -> Config msg -> List (Html.Attribute msg) -> Html.Html msg
-themedTrigger theme config htmlAttrs =
+themedTrigger : Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger config htmlAttrs =
     let
         styles =
-            [ Attr.style "display" "inline-block"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "color" theme.colors.primary
-            , Attr.style "text-decoration" "underline"
-            , Attr.style "text-decoration-style" "dotted"
+            [ Css.property "display" "inline-block"
+            , Css.property "cursor" "pointer"
+            , Css.property "color" "var(--theme-primary)"
+            , Css.property "text-decoration" "underline"
+            , Css.property "text-decoration-style" "dotted"
+            , Css.hover
+                [ Css.property "color" "var(--theme-primary-hover)" ]
             ]
 
         contentHtml =
@@ -132,23 +136,23 @@ themedTrigger theme config htmlAttrs =
                 Nothing ->
                     Html.text ""
     in
-    Html.span (htmlAttrs ++ styles) [ contentHtml ]
+    Html.span (htmlAttrs ++ [ Css.css styles ]) [ contentHtml ]
 
 
-themedContent : Theme -> Config msg -> List (Html.Attribute msg) -> Html.Html msg
-themedContent theme config htmlAttrs =
+themedContent : Config msg -> List (Html.Attribute msg) -> Html.Html msg
+themedContent config htmlAttrs =
     let
         styles =
-            [ Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.lg
-            , Attr.style "box-shadow" theme.shadows.lg
-            , Attr.style "padding" theme.spacing.lg
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" theme.typography.md
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "max-width" "20rem"
-            , Attr.style "z-index" "40"
+            [ Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border" "1px solid var(--theme-border)"
+            , Css.property "border-radius" "var(--theme-radius-lg)"
+            , Css.property "box-shadow" "var(--theme-shadow-lg)"
+            , Css.property "padding" "var(--theme-spacing-lg)"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "font-size" "var(--theme-font-md)"
+            , Css.property "color" "var(--theme-fg)"
+            , Css.property "max-width" "20rem"
+            , Css.property "z-index" "40"
             ]
 
         bodyHtml =
@@ -159,4 +163,4 @@ themedContent theme config htmlAttrs =
                 Nothing ->
                     Html.text ""
     in
-    Html.div (htmlAttrs ++ styles) [ bodyHtml ]
+    Html.div (htmlAttrs ++ [ Css.css styles ]) [ bodyHtml ]

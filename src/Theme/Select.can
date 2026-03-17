@@ -8,7 +8,8 @@ module Theme.Select exposing
     )
 
 {-| Themed select dropdown component. Renders a styled trigger button with
-a dropdown list of options.
+a dropdown list of options. No Theme record is needed -- the component
+reads all styling from CSS custom properties set by the theme provider.
 
 # View
 @docs Attribute, view
@@ -29,10 +30,12 @@ a dropdown list of options.
 @docs htmlAttributes
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- OPTION
@@ -211,32 +214,24 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed select. Takes a theme, whether the dropdown is open,
-a list of options, and a list of attributes.
+{-| Render a themed select. Takes whether the dropdown is open, a list
+of options, and a list of attributes. No Theme argument needed --
+styling comes from the CSS cascade.
 
-    Theme.Select.view theme False
+    Theme.Select.view False
         [ Select.option "a" "Alpha" True
         , Select.option "b" "Beta" False
         ]
         [ Select.label "Channel" ]
 -}
-view : Theme -> Bool -> List Option -> List (Attribute msg) -> Html.Html msg
-view theme isOpen options attrs =
+view : Bool -> List Option -> List (Attribute msg) -> Html.Html msg
+view isOpen options attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        padding =
-            paddingForSize config.size
-
-        fontSize =
-            Recipe.sizeToFont config.size
-
-        borderRadius =
-            Recipe.sizeToRadius config.size
-
-        accentColor =
-            schemeColor theme config.colorScheme
+        schemeVarName =
+            Styles.schemeVar config.colorScheme
 
         selectedOption =
             List.filter .isSelected options
@@ -249,23 +244,25 @@ view theme isOpen options attrs =
                 [] ->
                     config.placeholderText
 
-        displayColor =
+        hasSelection =
             case selectedOption of
                 _ :: _ ->
-                    theme.colors.fg
+                    True
 
                 [] ->
-                    theme.colors.fgMuted
+                    False
 
         labelElement =
             case config.labelText of
                 Just text ->
                     [ Html.label
-                        [ Attr.style "display" "block"
-                        , Attr.style "margin-bottom" theme.spacing.xs
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-weight" theme.typography.weightMedium
-                        , Attr.style "color" theme.colors.fg
+                        [ Css.css
+                            [ Css.display V.block
+                            , Css.marginBottom (V.varValue "theme-spacing-xs")
+                            , Styles.fontForSize config.size
+                            , Css.fontWeight (V.varValue "theme-font-weight-medium")
+                            , Css.color (V.varValue "theme-fg")
+                            ]
                         ]
                         [ Html.text text ]
                     ]
@@ -275,25 +272,36 @@ view theme isOpen options attrs =
 
         triggerButton =
             Html.button
-                [ Attr.style "display" "flex"
-                , Attr.style "align-items" "center"
-                , Attr.style "justify-content" "space-between"
-                , Attr.style "width" "100%"
-                , Attr.style "padding" padding
-                , Attr.style "font-size" fontSize
-                , Attr.style "font-family" theme.typography.family
-                , Attr.style "line-height" theme.typography.lineHeightNormal
-                , Attr.style "color" displayColor
-                , Attr.style "background-color" theme.colors.bg
-                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                , Attr.style "border-radius" borderRadius
-                , Attr.style "cursor"
-                    (if config.isDisabled then "not-allowed" else "pointer")
-                , Attr.style "opacity"
-                    (if config.isDisabled then "0.5" else "1")
-                , Attr.style "transition" theme.transitions.fast
-                , Attr.style "text-align" "left"
-                , Attr.style "box-sizing" "border-box"
+                [ Css.css
+                    ([ Css.display V.flex_
+                     , Css.alignItems V.center
+                     , Css.justifyContent V.spaceBetween
+                     , Css.width (V.pct 100)
+                     ]
+                     ++ Styles.paddingForSize config.size
+                     ++ [ Styles.fontForSize config.size
+                     , Css.property "font-family" "inherit"
+                     , Css.lineHeight (V.varValue "theme-line-height-normal")
+                     , Css.color
+                        (if hasSelection then
+                            V.varValue "theme-fg"
+                         else
+                            V.varValue "theme-fg-muted"
+                        )
+                     , Css.backgroundColor (V.varValue "theme-bg")
+                     , Css.property "border" "1px solid var(--theme-border)"
+                     , Styles.radiusForSize config.size
+                     , Css.cursor
+                        (if config.isDisabled then V.notAllowed else V.pointer)
+                     , Css.property "transition" "var(--theme-transition-fast)"
+                     , Css.textAlign V.left_
+                     , Css.boxSizing V.borderBox
+                     , Css.hover
+                        [ Css.borderColor (V.varValue "theme-border-hover") ]
+                     ]
+                     ++ Styles.focusRing
+                     ++ Styles.disabledStyle
+                    )
                 , Attr.disabled config.isDisabled
                 , Attr.attribute "aria-haspopup" "listbox"
                 , Attr.attribute "aria-expanded" (boolStr isOpen)
@@ -301,9 +309,11 @@ view theme isOpen options attrs =
                 ]
                 [ Html.span [] [ Html.text displayText ]
                 , Html.span
-                    [ Attr.style "font-size" "0.65em"
-                    , Attr.style "color" theme.colors.fgMuted
-                    , Attr.style "margin-left" theme.spacing.sm
+                    [ Css.css
+                        [ Css.property "font-size" "0.65em"
+                        , Css.color (V.varValue "theme-fg-muted")
+                        , Css.property "margin-left" "var(--theme-spacing-sm)"
+                        ]
                     ]
                     [ Html.text (if isOpen then "\u{25B2}" else "\u{25BC}") ]
                 ]
@@ -311,34 +321,50 @@ view theme isOpen options attrs =
         dropdownList =
             if isOpen then
                 [ Html.ul
-                    [ Attr.style "position" "absolute"
-                    , Attr.style "top" "100%"
-                    , Attr.style "left" "0"
-                    , Attr.style "right" "0"
-                    , Attr.style "margin" (theme.spacing.xs ++ " 0 0 0")
-                    , Attr.style "padding" theme.spacing.xs
-                    , Attr.style "list-style" "none"
-                    , Attr.style "background-color" theme.colors.bg
-                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                    , Attr.style "border-radius" borderRadius
-                    , Attr.style "box-shadow" theme.shadows.lg
-                    , Attr.style "z-index" "100"
-                    , Attr.style "max-height" "200px"
-                    , Attr.style "overflow-y" "auto"
+                    [ Css.css
+                        [ Css.position V.absolute
+                        , Css.property "top" "100%"
+                        , Css.left V.zero
+                        , Css.property "right" "0"
+                        , Css.property "margin" "var(--theme-spacing-xs) 0 0 0"
+                        , Css.property "padding" "var(--theme-spacing-xs)"
+                        , Css.property "list-style" "none"
+                        , Css.backgroundColor (V.varValue "theme-bg")
+                        , Css.property "border" "1px solid var(--theme-border)"
+                        , Styles.radiusForSize config.size
+                        , Css.property "box-shadow" "var(--theme-shadow-lg)"
+                        , Css.zIndex (V.int_ 100)
+                        , Css.property "max-height" "200px"
+                        , Css.overflowY V.auto
+                        ]
                     , Attr.attribute "role" "listbox"
                     ]
                     (List.map
                         (\opt ->
                             Html.li
-                                [ Attr.style "padding" padding
-                                , Attr.style "font-size" fontSize
-                                , Attr.style "cursor" "pointer"
-                                , Attr.style "border-radius" theme.radii.sm
-                                , Attr.style "color"
-                                    (if opt.isSelected then accentColor else theme.colors.fg)
-                                , Attr.style "background-color"
-                                    (if opt.isSelected then accentColor ++ "1a" else "transparent")
-                                , Attr.style "transition" theme.transitions.fast
+                                [ Css.css
+                                    (Styles.paddingForSize config.size
+                                    ++ [ Styles.fontForSize config.size
+                                    , Css.cursor V.pointer
+                                    , Css.borderRadius (V.varValue "theme-radius-sm")
+                                    , Css.color
+                                        (if opt.isSelected then
+                                            V.varValue schemeVarName
+                                         else
+                                            V.varValue "theme-fg"
+                                        )
+                                    , Css.backgroundColor
+                                        (if opt.isSelected then
+                                            V.varValue (Styles.schemeSubtleVar config.colorScheme)
+                                         else
+                                            V.transparent
+                                        )
+                                    , Css.property "transition" "var(--theme-transition-fast)"
+                                    , Css.hover
+                                        [ Css.backgroundColor
+                                            (V.varValue (Styles.schemeSubtleVar config.colorScheme))
+                                        ]
+                                    ])
                                 , Attr.attribute "role" "option"
                                 , Attr.attribute "aria-selected" (boolStr opt.isSelected)
                                 , Attr.attribute "data-value" opt.value
@@ -352,10 +378,12 @@ view theme isOpen options attrs =
                 []
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "position" "relative"
+        ([ Css.css
+            [ Css.display V.flex_
+            , Css.flexDirection V.column
+            , Css.property "font-family" "inherit"
+            , Css.position V.relative
+            ]
          ]
             ++ config.htmlAttrs
         )
@@ -363,28 +391,6 @@ view theme isOpen options attrs =
 
 
 -- INTERNAL HELPERS
-
-
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs -> "0.125rem 0.375rem"
-        Recipe.Sm -> "0.25rem 0.625rem"
-        Recipe.Md -> "0.5rem 0.75rem"
-        Recipe.Lg -> "0.625rem 1rem"
-        Recipe.Xl -> "0.75rem 1.25rem"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primary
-        Recipe.Secondary -> theme.colors.secondary
-        Recipe.Accent -> theme.colors.accent
-        Recipe.Neutral -> theme.colors.neutral
-        Recipe.Success -> theme.colors.success
-        Recipe.Warning -> theme.colors.warning
-        Recipe.Danger -> theme.colors.danger
 
 
 boolStr : Bool -> String

@@ -7,7 +7,8 @@ module Theme.Dialog exposing
     )
 
 {-| Themed dialog/modal component. Renders a centered overlay dialog with
-a backdrop, title bar, content area, and optional close button.
+a backdrop, title bar, content area, and optional close button. Styling
+is driven entirely by CSS custom properties — no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -25,10 +26,11 @@ a backdrop, title bar, content area, and optional close button.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -168,17 +170,17 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed dialog. Takes a theme, whether the dialog is open,
+{-| Render a themed dialog. Takes whether the dialog is open,
 the body content, and a list of attributes. When closed, renders nothing.
 
-    Theme.Dialog.view theme True
+    Theme.Dialog.view True
         [ Html.p [] [ Html.text "Are you sure?" ] ]
         [ Theme.Dialog.title "Confirm"
         , Theme.Dialog.closable True
         ]
 -}
-view : Theme -> Bool -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
-view theme isOpen children attrs =
+view : Bool -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
+view isOpen children attrs =
     if not isOpen then
         Html.text ""
     else
@@ -186,28 +188,25 @@ view theme isOpen children attrs =
             config =
                 List.foldl applyAttr defaultConfig attrs
 
-            maxWidth =
-                dialogWidthForSize config.size
-
-            padding =
-                paddingForSize config.size
-
-            fontSize =
-                Recipe.sizeToFont config.size
-
-            borderRadius =
-                Recipe.sizeToRadius config.size
-
             closeBtn =
                 if config.isClosable then
                     [ Html.button
-                        [ Attr.style "background" "none"
-                        , Attr.style "border" "none"
-                        , Attr.style "color" theme.colors.fgMuted
-                        , Attr.style "cursor" "pointer"
-                        , Attr.style "font-size" "1.25em"
-                        , Attr.style "line-height" "1"
-                        , Attr.style "padding" theme.spacing.xs
+                        [ Css.css
+                            ([ Css.property "background" "none"
+                             , Css.property "border" "none"
+                             , Css.property "color" "var(--theme-fg-muted)"
+                             , Css.property "cursor" "pointer"
+                             , Css.property "font-size" "1.25em"
+                             , Css.property "line-height" "1"
+                             , Css.property "padding" "var(--theme-spacing-xs)"
+                             , Css.property "border-radius" "var(--theme-radius-sm)"
+                             , Css.property "transition" "var(--theme-transition-fast)"
+                             ]
+                                ++ [ Css.hover
+                                        [ Css.property "background-color" "var(--theme-bg-muted)" ]
+                                   ]
+                                ++ Styles.focusRing
+                            )
                         , Attr.attribute "aria-label" "Close dialog"
                         ]
                         [ Html.text "\u{00D7}" ]
@@ -219,18 +218,22 @@ view theme isOpen children attrs =
                 case config.titleText of
                     Just text ->
                         [ Html.div
-                            [ Attr.style "display" "flex"
-                            , Attr.style "align-items" "center"
-                            , Attr.style "justify-content" "space-between"
-                            , Attr.style "padding" padding
-                            , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                            [ Css.css
+                                [ Css.property "display" "flex"
+                                , Css.property "align-items" "center"
+                                , Css.property "justify-content" "space-between"
+                                , Css.property "padding" (dialogPaddingForSize config.size)
+                                , Css.property "border-bottom" "1px solid var(--theme-border)"
+                                ]
                             ]
                             ([ Html.h2
-                                [ Attr.style "margin" "0"
-                                , Attr.style "font-size" (Recipe.sizeToFont (nextSize config.size))
-                                , Attr.style "font-weight" theme.typography.weightSemibold
-                                , Attr.style "color" theme.colors.fg
-                                , Attr.style "line-height" theme.typography.lineHeightTight
+                                [ Css.css
+                                    [ Css.property "margin" "0"
+                                    , Styles.fontForSize (nextSize config.size)
+                                    , Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                                    , Css.property "color" "var(--theme-fg)"
+                                    , Css.property "line-height" "var(--theme-line-height-tight)"
+                                    ]
                                 ]
                                 [ Html.text text ]
                              ]
@@ -241,9 +244,11 @@ view theme isOpen children attrs =
                     Nothing ->
                         if config.isClosable then
                             [ Html.div
-                                [ Attr.style "display" "flex"
-                                , Attr.style "justify-content" "flex-end"
-                                , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
+                                [ Css.css
+                                    [ Css.property "display" "flex"
+                                    , Css.property "justify-content" "flex-end"
+                                    , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+                                    ]
                                 ]
                                 closeBtn
                             ]
@@ -252,20 +257,24 @@ view theme isOpen children attrs =
 
             bodyElement =
                 Html.div
-                    [ Attr.style "padding" padding
-                    , Attr.style "font-size" fontSize
-                    , Attr.style "color" theme.colors.fg
-                    , Attr.style "line-height" theme.typography.lineHeightNormal
+                    [ Css.css
+                        [ Css.property "padding" (dialogPaddingForSize config.size)
+                        , Styles.fontForSize config.size
+                        , Css.property "color" "var(--theme-fg)"
+                        , Css.property "line-height" "var(--theme-line-height-normal)"
+                        ]
                     ]
                     children
         in
         Html.div
-            [ Attr.style "position" "fixed"
-            , Attr.style "inset" "0"
-            , Attr.style "z-index" "9999"
-            , Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "justify-content" "center"
+            [ Css.css
+                [ Css.property "position" "fixed"
+                , Css.property "inset" "0"
+                , Css.property "z-index" "9999"
+                , Css.property "display" "flex"
+                , Css.property "align-items" "center"
+                , Css.property "justify-content" "center"
+                ]
             , Attr.attribute "role" "dialog"
             , Attr.attribute "aria-modal" "true"
             , Attr.attribute "aria-label"
@@ -278,22 +287,26 @@ view theme isOpen children attrs =
                 )
             ]
             [ Html.div
-                [ Attr.style "position" "absolute"
-                , Attr.style "inset" "0"
-                , Attr.style "background-color" "rgba(0, 0, 0, 0.5)"
+                [ Css.css
+                    [ Css.property "position" "absolute"
+                    , Css.property "inset" "0"
+                    , Css.property "background-color" "rgba(0, 0, 0, 0.5)"
+                    ]
                 , Attr.attribute "aria-hidden" "true"
                 ]
                 []
             , Html.div
-                ([ Attr.style "position" "relative"
-                 , Attr.style "background-color" theme.colors.bg
-                 , Attr.style "border-radius" borderRadius
-                 , Attr.style "box-shadow" theme.shadows.xl
-                 , Attr.style "max-width" maxWidth
-                 , Attr.style "width" "100%"
-                 , Attr.style "max-height" "90vh"
-                 , Attr.style "overflow-y" "auto"
-                 , Attr.style "font-family" theme.typography.family
+                ([ Css.css
+                    [ Css.property "position" "relative"
+                    , Css.property "background-color" "var(--theme-bg)"
+                    , Styles.radiusForSize config.size
+                    , Css.property "box-shadow" "var(--theme-shadow-xl)"
+                    , Css.property "max-width" (dialogWidthForSize config.size)
+                    , Css.property "width" "100%"
+                    , Css.property "max-height" "90vh"
+                    , Css.property "overflow-y" "auto"
+                    , Css.property "font-family" "var(--theme-font-family)"
+                    ]
                  ]
                     ++ config.htmlAttrs
                 )
@@ -304,6 +317,7 @@ view theme isOpen children attrs =
 -- INTERNAL HELPERS
 
 
+{-| Map size to dialog max-width. -}
 dialogWidthForSize : Recipe.Size -> String
 dialogWidthForSize size =
     case size of
@@ -314,8 +328,10 @@ dialogWidthForSize size =
         Recipe.Xl -> "800px"
 
 
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
+{-| Map size to dialog padding values. Uses slightly larger padding than
+standard button/input padding since dialogs are panel containers. -}
+dialogPaddingForSize : Recipe.Size -> String
+dialogPaddingForSize size =
     case size of
         Recipe.Xs -> "0.5rem 0.75rem"
         Recipe.Sm -> "0.75rem 1rem"
@@ -324,6 +340,7 @@ paddingForSize size =
         Recipe.Xl -> "1.5rem 2rem"
 
 
+{-| Bump a size up one level for title font sizing. -}
 nextSize : Recipe.Size -> Recipe.Size
 nextSize size =
     case size of

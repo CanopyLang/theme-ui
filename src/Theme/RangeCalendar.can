@@ -8,7 +8,8 @@ module Theme.RangeCalendar exposing
 
 {-| Themed range calendar component. Renders a month-view grid that supports
 selecting a contiguous range of days with visual highlighting between the
-start and end dates.
+start and end dates. Styling comes from CSS custom properties -- no Theme
+record needed.
 
 # View
 @docs Attribute, view
@@ -26,10 +27,11 @@ start and end dates.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -161,37 +163,22 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed range calendar. Takes a theme, year, month (1-12),
+{-| Render a themed range calendar. Takes a year, month (1-12),
 the selected start day (0 for none), the selected end day (0 for none),
 the list of days in the month, and a list of attributes.
 
-    Theme.RangeCalendar.view theme 2026 3 5 14
+    Theme.RangeCalendar.view 2026 3 5 14
         (List.range 1 31)
         [ Theme.RangeCalendar.primary ]
 -}
-view : Theme -> Int -> Int -> Int -> Int -> List Int -> List (Attribute msg) -> Html.Html msg
-view theme year month rangeStart rangeEnd days attrs =
+view : Int -> Int -> Int -> Int -> List Int -> List (Attribute msg) -> Html.Html msg
+view year month rangeStart rangeEnd days attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        fontSize =
-            Recipe.sizeToFont config.size
-
-        borderRadius =
-            Recipe.sizeToRadius config.size
-
         cellSize =
             cellSizeForRecipeSize config.size
-
-        accentColor =
-            schemeColor theme config.colorScheme
-
-        accentFg =
-            schemeFgColor theme config.colorScheme
-
-        rangeBg =
-            accentColor ++ "1a"
 
         monthLabel =
             monthName month ++ " " ++ String.fromInt year
@@ -200,82 +187,111 @@ view theme year month rangeStart rangeEnd days attrs =
             rotateWeekDays config.startDay
     in
     Html.div
-        ([ Attr.style "display" "inline-flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "font-size" fontSize
-         , Attr.style "background-color" theme.colors.bg
-         , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-         , Attr.style "border-radius" borderRadius
-         , Attr.style "padding" theme.spacing.sm
-         , Attr.style "color" theme.colors.fg
+        ([ Css.css
+            [ Css.property "display" "inline-flex"
+            , Css.property "flex-direction" "column"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "font-size" (Styles.fontForSize config.size)
+            , Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border" "1px solid var(--theme-border)"
+            , Css.property "border-radius" (Styles.radiusForSize config.size)
+            , Css.property "padding" "var(--theme-spacing-sm)"
+            , Css.property "color" "var(--theme-fg)"
+            ]
          , Attr.attribute "role" "grid"
          , Attr.attribute "aria-label" (monthLabel ++ " range selection")
          ]
             ++ config.htmlAttrs
         )
-        [ viewHeader theme monthLabel
-        , viewWeekDayRow theme weekDayHeaders cellSize
-        , viewDayGrid theme config accentColor accentFg rangeBg rangeStart rangeEnd days cellSize
+        [ viewHeader monthLabel
+        , viewWeekDayRow weekDayHeaders cellSize
+        , viewDayGrid config cellSize rangeStart rangeEnd days
         ]
 
 
-viewHeader : Theme -> String -> Html.Html msg
-viewHeader theme label =
+viewHeader : String -> Html.Html msg
+viewHeader label =
     Html.div
-        [ Attr.style "display" "flex"
-        , Attr.style "align-items" "center"
-        , Attr.style "justify-content" "space-between"
-        , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
-        , Attr.style "margin-bottom" theme.spacing.xs
+        [ Css.css
+            [ Css.property "display" "flex"
+            , Css.property "align-items" "center"
+            , Css.property "justify-content" "space-between"
+            , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+            ]
         ]
         [ Html.button
-            [ Attr.style "background" "none"
-            , Attr.style "border" "none"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "font-size" "1.25em"
-            , Attr.style "padding" theme.spacing.xs
-            , Attr.style "line-height" "1"
+            [ Css.css
+                [ Css.property "background" "none"
+                , Css.property "border" "none"
+                , Css.property "cursor" "pointer"
+                , Css.property "color" "var(--theme-fg)"
+                , Css.property "font-size" "1.25em"
+                , Css.property "padding" "var(--theme-spacing-xs)"
+                , Css.property "line-height" "1"
+                , Css.property "border-radius" "var(--theme-radius-sm)"
+                , Css.property "transition" "var(--theme-transition-fast)"
+                , Css.hover
+                    [ Css.property "background-color" "var(--theme-bg-hover)" ]
+                , Css.focusVisible
+                    [ Css.property "outline" "2px solid var(--theme-ring)"
+                    , Css.property "outline-offset" "2px"
+                    ]
+                ]
             , Attr.attribute "aria-label" "Previous month"
             ]
             [ Html.text "\u{2039}" ]
         , Html.span
-            [ Attr.style "font-weight" theme.typography.weightSemibold
+            [ Css.css
+                [ Css.property "font-weight" "var(--theme-font-weight-semibold)" ]
             , Attr.attribute "aria-live" "polite"
             ]
             [ Html.text label ]
         , Html.button
-            [ Attr.style "background" "none"
-            , Attr.style "border" "none"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "font-size" "1.25em"
-            , Attr.style "padding" theme.spacing.xs
-            , Attr.style "line-height" "1"
+            [ Css.css
+                [ Css.property "background" "none"
+                , Css.property "border" "none"
+                , Css.property "cursor" "pointer"
+                , Css.property "color" "var(--theme-fg)"
+                , Css.property "font-size" "1.25em"
+                , Css.property "padding" "var(--theme-spacing-xs)"
+                , Css.property "line-height" "1"
+                , Css.property "border-radius" "var(--theme-radius-sm)"
+                , Css.property "transition" "var(--theme-transition-fast)"
+                , Css.hover
+                    [ Css.property "background-color" "var(--theme-bg-hover)" ]
+                , Css.focusVisible
+                    [ Css.property "outline" "2px solid var(--theme-ring)"
+                    , Css.property "outline-offset" "2px"
+                    ]
+                ]
             , Attr.attribute "aria-label" "Next month"
             ]
             [ Html.text "\u{203A}" ]
         ]
 
 
-viewWeekDayRow : Theme -> List String -> String -> Html.Html msg
-viewWeekDayRow theme weekDays cellSize =
+viewWeekDayRow : List String -> String -> Html.Html msg
+viewWeekDayRow weekDays cellSize =
     Html.div
-        [ Attr.style "display" "grid"
-        , Attr.style "grid-template-columns" "repeat(7, 1fr)"
-        , Attr.style "gap" "1px"
+        [ Css.css
+            [ Css.property "display" "grid"
+            , Css.property "grid-template-columns" "repeat(7, 1fr)"
+            , Css.property "gap" "1px"
+            ]
         , Attr.attribute "role" "row"
         ]
         (List.map
             (\dayName ->
                 Html.div
-                    [ Attr.style "text-align" "center"
-                    , Attr.style "padding" theme.spacing.xs
-                    , Attr.style "font-weight" theme.typography.weightMedium
-                    , Attr.style "color" theme.colors.fgMuted
-                    , Attr.style "font-size" "0.85em"
-                    , Attr.style "width" cellSize
+                    [ Css.css
+                        [ Css.property "text-align" "center"
+                        , Css.property "padding" "var(--theme-spacing-xs)"
+                        , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                        , Css.property "color" "var(--theme-fg-muted)"
+                        , Css.property "font-size" "0.85em"
+                        , Css.property "width" cellSize
+                        ]
                     , Attr.attribute "role" "columnheader"
                     , Attr.attribute "aria-label" dayName
                     ]
@@ -285,8 +301,8 @@ viewWeekDayRow theme weekDays cellSize =
         )
 
 
-viewDayGrid : Theme -> Config msg -> String -> String -> String -> Int -> Int -> List Int -> String -> Html.Html msg
-viewDayGrid theme config accentColor accentFg rangeBg rangeStart rangeEnd days cellSize =
+viewDayGrid : Config msg -> String -> Int -> Int -> List Int -> Html.Html msg
+viewDayGrid config cellSize rangeStart rangeEnd days =
     let
         effectiveStart =
             min rangeStart rangeEnd
@@ -296,11 +312,22 @@ viewDayGrid theme config accentColor accentFg rangeBg rangeStart rangeEnd days c
 
         hasRange =
             rangeStart > 0 && rangeEnd > 0
+
+        accentVar =
+            Styles.schemeVar config.colorScheme
+
+        accentFgVar =
+            Styles.schemeFgVar config.colorScheme
+
+        subtleVar =
+            Styles.schemeSubtleVar config.colorScheme
     in
     Html.div
-        [ Attr.style "display" "grid"
-        , Attr.style "grid-template-columns" "repeat(7, 1fr)"
-        , Attr.style "gap" "1px"
+        [ Css.css
+            [ Css.property "display" "grid"
+            , Css.property "grid-template-columns" "repeat(7, 1fr)"
+            , Css.property "gap" "1px"
+            ]
         , Attr.attribute "role" "rowgroup"
         ]
         (List.map
@@ -314,38 +341,54 @@ viewDayGrid theme config accentColor accentFg rangeBg rangeStart rangeEnd days c
 
                     bgColor =
                         if isEndpoint then
-                            accentColor
+                            "var(--" ++ accentVar ++ ")"
                         else if isInRange then
-                            rangeBg
+                            "var(--" ++ subtleVar ++ ")"
                         else
                             "transparent"
 
                     textColor =
                         if isEndpoint then
-                            accentFg
+                            "var(--" ++ accentFgVar ++ ")"
                         else
-                            theme.colors.fg
+                            "var(--theme-fg)"
 
                     cellRadius =
                         if isEndpoint then
-                            theme.radii.full
+                            "var(--theme-radius-full)"
                         else
                             "0"
                 in
                 Html.button
-                    [ Attr.style "width" cellSize
-                    , Attr.style "height" cellSize
-                    , Attr.style "display" "flex"
-                    , Attr.style "align-items" "center"
-                    , Attr.style "justify-content" "center"
-                    , Attr.style "border" "none"
-                    , Attr.style "border-radius" cellRadius
-                    , Attr.style "background-color" bgColor
-                    , Attr.style "color" textColor
-                    , Attr.style "cursor" "pointer"
-                    , Attr.style "font-family" "inherit"
-                    , Attr.style "font-size" "inherit"
-                    , Attr.style "transition" theme.transitions.fast
+                    [ Css.css
+                        [ Css.property "width" cellSize
+                        , Css.property "height" cellSize
+                        , Css.property "display" "flex"
+                        , Css.property "align-items" "center"
+                        , Css.property "justify-content" "center"
+                        , Css.property "border" "none"
+                        , Css.property "border-radius" cellRadius
+                        , Css.property "background-color" bgColor
+                        , Css.property "color" textColor
+                        , Css.property "cursor" "pointer"
+                        , Css.property "font-family" "inherit"
+                        , Css.property "font-size" "inherit"
+                        , Css.property "transition" "var(--theme-transition-fast)"
+                        , Css.hover
+                            [ Css.property "background-color"
+                                (if isEndpoint then
+                                    "var(--" ++ Styles.schemeHoverVar config.colorScheme ++ ")"
+                                 else
+                                    "var(--theme-bg-hover)"
+                                )
+                            ]
+                        , Css.focusVisible
+                            [ Css.property "outline" "2px solid var(--theme-ring)"
+                            , Css.property "outline-offset" "2px"
+                            ]
+                        , Css.active
+                            [ Css.property "transform" "scale(0.95)" ]
+                        ]
                     , Attr.attribute "role" "gridcell"
                     , Attr.attribute "aria-selected" (boolStr (isEndpoint || isInRange))
                     , Attr.attribute "aria-label" (String.fromInt day)
@@ -433,56 +476,6 @@ rotateWeekDays startDay =
             modBy 7 startDay
     in
     List.drop n allWeekDays ++ List.take n allWeekDays
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.neutral
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger
-
-
-schemeFgColor : Theme -> Recipe.ColorScheme -> String
-schemeFgColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primaryFg
-
-        Recipe.Secondary ->
-            theme.colors.secondaryFg
-
-        Recipe.Accent ->
-            theme.colors.accentFg
-
-        Recipe.Neutral ->
-            theme.colors.neutralFg
-
-        Recipe.Success ->
-            theme.colors.successFg
-
-        Recipe.Warning ->
-            theme.colors.warningFg
-
-        Recipe.Danger ->
-            theme.colors.dangerFg
 
 
 boolStr : Bool -> String

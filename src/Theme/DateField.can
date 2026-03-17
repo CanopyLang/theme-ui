@@ -7,7 +7,8 @@ module Theme.DateField exposing
     )
 
 {-| Themed date input field. Renders a styled text input formatted for
-date entry with appropriate ARIA attributes.
+date entry with appropriate ARIA attributes. Styling comes from CSS custom
+properties set by the theme provider -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -25,10 +26,11 @@ date entry with appropriate ARIA attributes.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -184,41 +186,34 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed date field. Takes a theme, the current value string,
-and a list of attributes.
+{-| Render a themed date field. Takes the current value string and a list
+of attributes.
 
-    Theme.DateField.view theme "2026-03-14"
+    Theme.DateField.view "2026-03-14"
         [ Theme.DateField.label "Birth date"
         , Theme.DateField.required
         ]
 -}
-view : Theme -> String -> List (Attribute msg) -> Html.Html msg
-view theme value attrs =
+view : String -> List (Attribute msg) -> Html.Html msg
+view value attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        padding =
-            paddingForSize config.size
-
-        fontSize =
-            Recipe.sizeToFont config.size
-
-        borderRadius =
-            Recipe.sizeToRadius config.size
-
         focusColor =
-            schemeColor theme config.colorScheme
+            Styles.schemeVar config.colorScheme
 
         labelElement =
             case config.labelText of
                 Just text ->
                     [ Html.label
-                        [ Attr.style "display" "block"
-                        , Attr.style "margin-bottom" theme.spacing.xs
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-weight" theme.typography.weightMedium
-                        , Attr.style "color" theme.colors.fg
+                        [ Css.css
+                            [ Css.property "display" "block"
+                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+                            , Css.property "font-size" (Styles.fontForSize config.size)
+                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                            , Css.property "color" "var(--theme-fg)"
+                            ]
                         ]
                         [ Html.text text ]
                     ]
@@ -232,22 +227,14 @@ view theme value attrs =
                  , Attr.value value
                  , Attr.placeholder config.placeholderText
                  , Attr.disabled config.isDisabled
-                 , Attr.style "width" "100%"
-                 , Attr.style "padding" padding
-                 , Attr.style "font-size" fontSize
-                 , Attr.style "font-family" theme.typography.family
-                 , Attr.style "line-height" theme.typography.lineHeightNormal
-                 , Attr.style "color" theme.colors.fg
-                 , Attr.style "background-color" theme.colors.bg
-                 , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                 , Attr.style "border-radius" borderRadius
-                 , Attr.style "outline" "none"
-                 , Attr.style "transition" theme.transitions.fast
-                 , Attr.style "opacity"
-                    (if config.isDisabled then "0.5" else "1")
-                 , Attr.style "cursor"
-                    (if config.isDisabled then "not-allowed" else "text")
-                 , Attr.style "box-sizing" "border-box"
+                 , Css.css
+                    (Styles.inputBase config.size
+                        ++ [ Css.focusVisible
+                                [ Css.property "outline" ("2px solid var(--" ++ focusColor ++ ")")
+                                , Css.property "outline-offset" "2px"
+                                ]
+                           ]
+                    )
                  , Attr.attribute "aria-required" (boolStr config.isRequired)
                  ]
                     ++ config.htmlAttrs
@@ -255,58 +242,16 @@ view theme value attrs =
                 []
     in
     Html.div
-        [ Attr.style "display" "flex"
-        , Attr.style "flex-direction" "column"
-        , Attr.style "font-family" theme.typography.family
+        [ Css.css
+            [ Css.property "display" "flex"
+            , Css.property "flex-direction" "column"
+            , Css.property "font-family" "var(--theme-font-family)"
+            ]
         ]
         (labelElement ++ [ inputElement ])
 
 
 -- INTERNAL HELPERS
-
-
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs ->
-            "0.125rem 0.375rem"
-
-        Recipe.Sm ->
-            "0.25rem 0.625rem"
-
-        Recipe.Md ->
-            "0.5rem 0.75rem"
-
-        Recipe.Lg ->
-            "0.625rem 1rem"
-
-        Recipe.Xl ->
-            "0.75rem 1.25rem"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.neutral
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger
 
 
 boolStr : Bool -> String

@@ -5,7 +5,8 @@ module Theme.Menu exposing
     )
 
 {-| Themed dropdown menu wrapping `Ui.Menu` with visual styling from
-the design system.
+the design system. Styling is driven entirely by CSS custom properties —
+no Theme record needed.
 
 Renders an accessible menu trigger and dropdown with themed colors,
 shadows, and active-item highlighting.
@@ -17,10 +18,11 @@ shadows, and active-item highlighting.
 @docs item, itemDisabled, separator, triggerLabel, sm, md, lg
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Menu as Menu
 
 
@@ -95,10 +97,10 @@ lg =
 -- VIEW
 
 
-{-| Render a themed menu. Takes a theme, unique id, message wrapper,
+{-| Render a themed menu. Takes a unique id, message wrapper,
 configuration attributes, and component state.
 
-    Theme.Menu.view theme "actions-menu" MenuMsg
+    Theme.Menu.view "actions-menu" MenuMsg
         [ Theme.Menu.triggerLabel "Actions"
         , Theme.Menu.item "edit" "Edit"
         , Theme.Menu.separator
@@ -106,8 +108,8 @@ configuration attributes, and component state.
         ]
         model.menuState
 -}
-view : Theme -> String -> (Menu.Msg -> msg) -> List (Attribute msg) -> Menu.State -> Html.Html msg
-view theme id toMsg attrs state =
+view : String -> (Menu.Msg -> msg) -> List (Attribute msg) -> Menu.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -116,9 +118,9 @@ view theme id toMsg attrs state =
             List.map menuItemToSimple config.items
                 ++ [ Menu.simpleOnMsg toMsg
                    , Menu.simpleTriggerLabel config.triggerLabel
-                   , Menu.simpleRenderTrigger (themedTrigger theme config)
-                   , Menu.simpleRenderMenu (themedMenu theme)
-                   , Menu.simpleRenderItem (themedItem theme config)
+                   , Menu.simpleRenderTrigger (themedTrigger config)
+                   , Menu.simpleRenderMenu themedMenu
+                   , Menu.simpleRenderItem (themedItem config)
                    ]
     in
     Menu.simple id simpleAttrs state
@@ -140,118 +142,109 @@ menuItemToSimple menuItem =
 -- STYLES
 
 
-themedTrigger : Theme -> Config -> { isOpen : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedTrigger theme config _ htmlAttrs =
+themedTrigger : Config -> { isOpen : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger config _ htmlAttrs =
     let
         styles =
-            [ Attr.style "padding" (paddingForSize theme config.size)
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
-            , Attr.style "font-weight" theme.typography.weightMedium
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "cursor" "pointer"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "display" "inline-flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "gap" theme.spacing.xs
+            [ Css.property "padding" (Styles.paddingForSize config.size)
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "font-size" (Styles.fontForSize config.size)
+            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+            , Css.property "color" "var(--theme-fg)"
+            , Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border" "1px solid var(--theme-border)"
+            , Css.property "border-radius" "var(--theme-radius-md)"
+            , Css.property "cursor" "pointer"
+            , Css.property "transition" "var(--theme-transition-fast)"
+            , Css.property "display" "inline-flex"
+            , Css.property "align-items" "center"
+            , Css.property "gap" "var(--theme-spacing-xs)"
+            , Css.hover
+                [ Css.property "background-color" "var(--theme-bg-muted)" ]
+            , Css.active
+                [ Css.property "background-color" "var(--theme-bg-muted)"
+                , Css.property "opacity" "0.8"
+                ]
             ]
+                ++ Styles.focusRing
 
         chevron =
             Html.span
-                [ Attr.style "font-size" "0.75em"
-                , Attr.style "color" theme.colors.fgMuted
+                [ Css.css
+                    [ Css.property "font-size" "0.75em"
+                    , Css.property "color" "var(--theme-fg-muted)"
+                    ]
                 ]
                 [ Html.text "\u{25BC}" ]
     in
-    Html.button (htmlAttrs ++ styles) [ Html.text config.triggerLabel, chevron ]
+    Html.button (htmlAttrs ++ [ Css.css styles ]) [ Html.text config.triggerLabel, chevron ]
 
 
-themedMenu : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedMenu theme htmlAttrs children =
+themedMenu : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedMenu htmlAttrs children =
     let
         styles =
-            [ Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "box-shadow" theme.shadows.md
-            , Attr.style "margin-top" theme.spacing.xs
-            , Attr.style "overflow" "hidden"
-            , Attr.style "min-width" "10rem"
-            , Attr.style "padding" (theme.spacing.xs ++ " 0")
+            [ Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border" "1px solid var(--theme-border)"
+            , Css.property "border-radius" "var(--theme-radius-md)"
+            , Css.property "box-shadow" "var(--theme-shadow-md)"
+            , Css.property "margin-top" "var(--theme-spacing-xs)"
+            , Css.property "overflow" "hidden"
+            , Css.property "min-width" "10rem"
+            , Css.property "padding" "var(--theme-spacing-xs) 0"
             ]
     in
-    Html.div (htmlAttrs ++ styles) children
+    Html.div (htmlAttrs ++ [ Css.css styles ]) children
 
 
-themedItem : Theme -> Config -> Menu.MenuItem -> { isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedItem theme config menuItem status htmlAttrs =
+themedItem : Config -> Menu.MenuItem -> { isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedItem config menuItem status htmlAttrs =
     case menuItem of
         Menu.Item rec ->
             let
                 bgColor =
                     if status.isActive then
-                        theme.colors.primary
+                        "var(--theme-primary)"
                     else
                         "transparent"
 
                 fgColor =
                     if status.isActive then
-                        theme.colors.primaryFg
+                        "var(--theme-primary-fg)"
                     else if rec.disabled then
-                        theme.colors.fgMuted
+                        "var(--theme-fg-muted)"
                     else
-                        theme.colors.fg
+                        "var(--theme-fg)"
 
                 styles =
-                    [ Attr.style "padding" (paddingForSize theme config.size)
-                    , Attr.style "background-color" bgColor
-                    , Attr.style "color" fgColor
-                    , Attr.style "cursor"
+                    [ Css.property "padding" (Styles.paddingForSize config.size)
+                    , Css.property "background-color" bgColor
+                    , Css.property "color" fgColor
+                    , Css.property "cursor"
                         (if rec.disabled then
                             "not-allowed"
                         else
                             "pointer"
                         )
-                    , Attr.style "transition" theme.transitions.fast
-                    , Attr.style "font-family" theme.typography.family
-                    , Attr.style "font-size" (fontForSize theme config.size)
-                    , Attr.style "white-space" "nowrap"
+                    , Css.property "transition" "var(--theme-transition-fast)"
+                    , Css.property "font-family" "var(--theme-font-family)"
+                    , Css.property "font-size" (Styles.fontForSize config.size)
+                    , Css.property "white-space" "nowrap"
                     ]
             in
-            Html.div (htmlAttrs ++ styles) [ Html.text rec.label ]
+            Html.div (htmlAttrs ++ [ Css.css styles ]) [ Html.text rec.label ]
 
         Menu.Separator ->
-            themedSeparator theme
+            themedSeparator
 
 
-themedSeparator : Theme -> Html.Html msg
-themedSeparator theme =
+themedSeparator : Html.Html msg
+themedSeparator =
     Html.hr
-        [ Attr.style "border" "none"
-        , Attr.style "border-top" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-        , Attr.style "margin" (theme.spacing.xs ++ " 0")
+        [ Css.css
+            [ Css.property "border" "none"
+            , Css.property "border-top" "1px solid var(--theme-border)"
+            , Css.property "margin" "var(--theme-spacing-xs) 0"
+            ]
         ]
         []
-
-
-fontForSize : Theme -> Recipe.Size -> String
-fontForSize theme size =
-    case size of
-        Recipe.Xs -> theme.typography.xs
-        Recipe.Sm -> theme.typography.sm
-        Recipe.Md -> theme.typography.md
-        Recipe.Lg -> theme.typography.lg
-        Recipe.Xl -> theme.typography.xl
-
-
-paddingForSize : Theme -> Recipe.Size -> String
-paddingForSize theme size =
-    case size of
-        Recipe.Xs -> theme.spacing.xs ++ " " ++ theme.spacing.sm
-        Recipe.Sm -> theme.spacing.sm ++ " " ++ theme.spacing.md
-        Recipe.Md -> theme.spacing.sm ++ " " ++ theme.spacing.lg
-        Recipe.Lg -> theme.spacing.md ++ " " ++ theme.spacing.xl
-        Recipe.Xl -> theme.spacing.lg ++ " " ++ theme.spacing.xxl

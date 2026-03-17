@@ -22,21 +22,21 @@ themeTokensForSlider : Test
 themeTokensForSlider =
     describe "theme tokens required by slider"
         [ test "primary color available for filled range" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.colors.primary ""
+            Expect.notEqual Theme.light.colors.primary ""
         , test "bgMuted available for track background" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.colors.bgMuted ""
+            Expect.notEqual Theme.light.colors.bgMuted ""
         , test "radius full available for round thumb" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.radii.full ""
+            Expect.notEqual Theme.light.radii.full ""
         , test "shadow sm available for thumb elevation" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.shadows.sm ""
+            Expect.notEqual Theme.light.shadows.sm ""
         , test "transition normal available for smooth thumb" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.transitions.normal ""
+            Expect.notEqual Theme.light.transitions.normal ""
         , test "spacing sm available for thumb dimension" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.spacing.sm ""
+            Expect.notEqual Theme.light.spacing.sm ""
         , test "border color available for track border" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.colors.border ""
+            Expect.notEqual Theme.light.colors.border ""
         , test "ring color available for focus indicator" <| \_ ->
-            Expect.notEqual Theme.defaultTheme.colors.ring ""
+            Expect.notEqual Theme.light.colors.ring ""
         ]
 
 
@@ -45,26 +45,26 @@ cssVarMappingsForSlider =
     describe "cssVar mappings for slider tokens"
         [ test "primary resolves to theme value" <| \_ ->
             Expect.equal
-                (Theme.cssVarValue Theme.defaultTheme "primary")
-                Theme.defaultTheme.colors.primary
+                (Theme.cssVarValue Theme.light "primary")
+                Theme.light.colors.primary
         , test "bg-muted resolves to theme value" <| \_ ->
             Expect.equal
-                (Theme.cssVarValue Theme.defaultTheme "bg-muted")
-                Theme.defaultTheme.colors.bgMuted
+                (Theme.cssVarValue Theme.light "bg-muted")
+                Theme.light.colors.bgMuted
         , test "radius-full resolves to theme value" <| \_ ->
             Expect.equal
-                (Theme.cssVarValue Theme.defaultTheme "radius-full")
-                Theme.defaultTheme.radii.full
+                (Theme.cssVarValue Theme.light "radius-full")
+                Theme.light.radii.full
         , test "shadow-sm resolves to theme value" <| \_ ->
             Expect.equal
-                (Theme.cssVarValue Theme.defaultTheme "shadow-sm")
-                Theme.defaultTheme.shadows.sm
+                (Theme.cssVarValue Theme.light "shadow-sm")
+                Theme.light.shadows.sm
         , test "ring resolves to theme value" <| \_ ->
             Expect.equal
-                (Theme.cssVarValue Theme.defaultTheme "ring")
-                Theme.defaultTheme.colors.ring
+                (Theme.cssVarValue Theme.light "ring")
+                Theme.light.colors.ring
         , test "dark theme primary differs from light" <| \_ ->
             Expect.notEqual
-                (Theme.cssVarValue Theme.defaultTheme "primary")
-                (Theme.cssVarValue Theme.defaultDarkTheme "primary")
+                (Theme.cssVarValue Theme.light "primary")
+                (Theme.cssVarValue Theme.dark "primary")
         ]

@@ -7,7 +7,8 @@ module Theme.ColorArea exposing
 
 {-| Themed 2D color area component. Renders a rectangular gradient surface
 where the X axis maps to one color channel and the Y axis maps to another,
-with a draggable thumb for selection.
+with a draggable thumb for selection. Styling comes from CSS custom
+properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -22,10 +23,11 @@ with a draggable thumb for selection.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -110,14 +112,14 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed 2D color area. Takes a theme, the current hue (0-360),
+{-| Render a themed 2D color area. Takes the current hue (0-360),
 the X position (0.0-1.0 for saturation), the Y position (0.0-1.0 for
 brightness), and a list of attributes.
 
-    Theme.ColorArea.view theme 200 0.8 0.6 []
+    Theme.ColorArea.view 200 0.8 0.6 []
 -}
-view : Theme -> Int -> Float -> Float -> List (Attribute msg) -> Html.Html msg
-view theme hue xPos yPos attrs =
+view : Int -> Float -> Float -> List (Attribute msg) -> Html.Html msg
+view hue xPos yPos attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -126,7 +128,7 @@ view theme hue xPos yPos attrs =
             areaSizeForRecipeSize config.size
 
         borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.radiusForSize config.size
 
         hueStr =
             String.fromInt hue
@@ -141,18 +143,24 @@ view theme hue xPos yPos attrs =
             thumbSizeForRecipeSize config.size
     in
     Html.div
-        ([ Attr.style "position" "relative"
-         , Attr.style "width" areaSize
-         , Attr.style "height" areaSize
-         , Attr.style "border-radius" borderRadius
-         , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-         , Attr.style "overflow" "hidden"
-         , Attr.style "cursor"
-            (if config.isDisabled then "not-allowed" else "crosshair")
-         , Attr.style "opacity"
-            (if config.isDisabled then "0.5" else "1")
-         , Attr.style "user-select" "none"
-         , Attr.style "touch-action" "none"
+        ([ Css.css
+            ([ Css.property "position" "relative"
+             , Css.property "width" areaSize
+             , Css.property "height" areaSize
+             , Css.property "border-radius" borderRadius
+             , Css.property "border" "1px solid var(--theme-border)"
+             , Css.property "overflow" "hidden"
+             , Css.property "cursor"
+                (if config.isDisabled then "not-allowed" else "crosshair")
+             , Css.property "user-select" "none"
+             , Css.property "touch-action" "none"
+             , Css.focusVisible
+                [ Css.property "outline" "2px solid var(--theme-ring)"
+                , Css.property "outline-offset" "2px"
+                ]
+             ]
+                ++ Styles.disabledStyle
+            )
          , Attr.attribute "role" "slider"
          , Attr.attribute "aria-label" "Color area"
          , Attr.attribute "aria-valuetext" ("Hue " ++ hueStr ++ ", saturation " ++ String.fromFloat xPos ++ ", brightness " ++ String.fromFloat yPos)
@@ -161,34 +169,42 @@ view theme hue xPos yPos attrs =
             ++ config.htmlAttrs
         )
         [ Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "inset" "0"
-            , Attr.style "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "inset" "0"
+                , Css.property "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
+                ]
             ]
             []
         , Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "inset" "0"
-            , Attr.style "background" "linear-gradient(to right, white, transparent)"
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "inset" "0"
+                , Css.property "background" "linear-gradient(to right, white, transparent)"
+                ]
             ]
             []
         , Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "inset" "0"
-            , Attr.style "background" "linear-gradient(to top, black, transparent)"
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "inset" "0"
+                , Css.property "background" "linear-gradient(to top, black, transparent)"
+                ]
             ]
             []
         , Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "left" xPercent
-            , Attr.style "top" yPercent
-            , Attr.style "width" thumbSize
-            , Attr.style "height" thumbSize
-            , Attr.style "border-radius" theme.radii.full
-            , Attr.style "border" "2px solid white"
-            , Attr.style "box-shadow" ("0 0 0 1px rgba(0,0,0,0.3), " ++ theme.shadows.sm)
-            , Attr.style "transform" "translate(-50%, -50%)"
-            , Attr.style "pointer-events" "none"
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "left" xPercent
+                , Css.property "top" yPercent
+                , Css.property "width" thumbSize
+                , Css.property "height" thumbSize
+                , Css.property "border-radius" "var(--theme-radius-full)"
+                , Css.property "border" "2px solid white"
+                , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
+                , Css.property "transform" "translate(-50%, -50%)"
+                , Css.property "pointer-events" "none"
+                ]
             ]
             []
         ]

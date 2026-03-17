@@ -6,9 +6,9 @@ module Theme.Layout exposing
     )
 
 {-| Styled layout helpers that use flexbox and CSS grid for common
-spatial patterns. All helpers apply inline styles referencing theme
-CSS custom properties so they adapt automatically when the theme
-changes.
+spatial patterns. All helpers apply styles via the typed `Css` API
+referencing theme CSS custom properties through `Css.Value.varValue`,
+so they adapt automatically when the theme changes.
 
 # Vertical Stack
 @docs stack, StackAttribute, stackGap, stackAlign
@@ -23,6 +23,8 @@ changes.
 @docs center, divider
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
 import Theme
@@ -45,7 +47,7 @@ type alias StackBuilder msg =
 
 defaultStackBuilder : StackBuilder msg
 defaultStackBuilder =
-    { gap = Theme.cssVar "spacing-md"
+    { gap = "var(--theme-spacing-md)"
     , align = "stretch"
     , htmlAttributes = []
     }
@@ -85,10 +87,12 @@ stack attrs children =
             List.foldl applyStackAttr defaultStackBuilder attrs
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "gap" builder.gap
-         , Attr.style "align-items" builder.align
+        ([ Css.css
+            [ Css.display V.flex_
+            , Css.flexDirection V.column
+            , Css.property "gap" builder.gap
+            , Css.property "align-items" builder.align
+            ]
          ]
             ++ builder.htmlAttributes
         )
@@ -118,7 +122,7 @@ type alias HStackBuilder msg =
 
 defaultHStackBuilder : HStackBuilder msg
 defaultHStackBuilder =
-    { gap = Theme.cssVar "spacing-md"
+    { gap = "var(--theme-spacing-md)"
     , align = "center"
     , justify = "flex-start"
     , htmlAttributes = []
@@ -161,11 +165,13 @@ hstack attrs children =
             List.foldl applyHStackAttr defaultHStackBuilder attrs
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "row"
-         , Attr.style "gap" builder.gap
-         , Attr.style "align-items" builder.align
-         , Attr.style "justify-content" builder.justify
+        ([ Css.css
+            [ Css.display V.flex_
+            , Css.flexDirection V.row
+            , Css.property "gap" builder.gap
+            , Css.property "align-items" builder.align
+            , Css.property "justify-content" builder.justify
+            ]
          ]
             ++ builder.htmlAttributes
         )
@@ -195,7 +201,7 @@ type alias GridBuilder msg =
 defaultGridBuilder : GridBuilder msg
 defaultGridBuilder =
     { cols = 1
-    , gap = Theme.cssVar "spacing-md"
+    , gap = "var(--theme-spacing-md)"
     , htmlAttributes = []
     }
 
@@ -228,9 +234,11 @@ grid attrs children =
             List.foldl applyGridAttr defaultGridBuilder attrs
     in
     Html.div
-        ([ Attr.style "display" "grid"
-         , Attr.style "grid-template-columns" ("repeat(" ++ String.fromInt builder.cols ++ ", minmax(0, 1fr))")
-         , Attr.style "gap" builder.gap
+        ([ Css.css
+            [ Css.display V.grid_
+            , Css.gridTemplateColumns [ "repeat(" ++ String.fromInt builder.cols ++ ", minmax(0, 1fr))" ]
+            , Css.property "gap" builder.gap
+            ]
          ]
             ++ builder.htmlAttributes
         )
@@ -253,11 +261,12 @@ horizontally and vertically within the available space.
 center : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
 center attrs children =
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "align-items" "center"
-         , Attr.style "justify-content" "center"
-         ]
-            ++ attrs
+        (Css.css
+            [ Css.display V.flex_
+            , Css.alignItems V.center
+            , Css.justifyContent V.center
+            ]
+            :: attrs
         )
         children
 
@@ -270,11 +279,12 @@ with the theme border color.
 divider : List (Html.Attribute msg) -> Html.Html msg
 divider attrs =
     Html.hr
-        ([ Attr.style "border" "none"
-         , Attr.style "border-top" ("1px solid " ++ Theme.cssVar "border")
-         , Attr.style "margin" (Theme.cssVar "spacing-md" ++ " 0")
-         , Attr.style "width" "100%"
-         ]
-            ++ attrs
+        (Css.css
+            [ Css.property "border" "none"
+            , Css.borderTop (V.px 1) V.solid (V.varValue "theme-border")
+            , Css.margin2 (V.varValue "theme-spacing-md") V.zero
+            , Css.width (V.pct 100)
+            ]
+            :: attrs
         )
         []

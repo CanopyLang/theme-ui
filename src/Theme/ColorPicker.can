@@ -8,7 +8,8 @@ module Theme.ColorPicker exposing
     )
 
 {-| Themed full color picker combining a 2D color area, hue slider,
-optional alpha slider, hex input, and a preview swatch.
+optional alpha slider, hex input, and a preview swatch. Styling comes
+from CSS custom properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -29,10 +30,11 @@ optional alpha slider, hex input, and a preview swatch.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -191,16 +193,16 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color picker. Takes a theme, the current hex color
-value, the current hue (0-360), and a list of attributes.
+{-| Render a themed color picker. Takes the current hex color value,
+the current hue (0-360), and a list of attributes.
 
-    Theme.ColorPicker.view theme "#3b82f6" 217
+    Theme.ColorPicker.view "#3b82f6" 217
         [ Theme.ColorPicker.showAlpha
         , Theme.ColorPicker.label "Primary color"
         ]
 -}
-view : Theme -> String -> Int -> List (Attribute msg) -> Html.Html msg
-view theme hexValue hue attrs =
+view : String -> Int -> List (Attribute msg) -> Html.Html msg
+view hexValue hue attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -212,10 +214,10 @@ view theme hexValue hue attrs =
             sliderHeightForRecipeSize config.size
 
         borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.radiusForSize config.size
 
         fontSize =
-            Recipe.sizeToFont config.size
+            Styles.fontForSize config.size
 
         hueStr =
             String.fromInt hue
@@ -224,11 +226,13 @@ view theme hexValue hue attrs =
             case config.labelText of
                 Just text ->
                     [ Html.label
-                        [ Attr.style "display" "block"
-                        , Attr.style "margin-bottom" theme.spacing.xs
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-weight" theme.typography.weightMedium
-                        , Attr.style "color" theme.colors.fg
+                        [ Css.css
+                            [ Css.property "display" "block"
+                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+                            , Css.property "font-size" fontSize
+                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                            , Css.property "color" "var(--theme-fg)"
+                            ]
                         ]
                         [ Html.text text ]
                     ]
@@ -238,48 +242,66 @@ view theme hexValue hue attrs =
 
         colorArea =
             Html.div
-                [ Attr.style "position" "relative"
-                , Attr.style "width" areaSize
-                , Attr.style "height" areaSize
-                , Attr.style "border-radius" borderRadius
-                , Attr.style "overflow" "hidden"
-                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                , Attr.style "cursor"
-                    (if config.isDisabled then "not-allowed" else "crosshair")
+                [ Css.css
+                    [ Css.property "position" "relative"
+                    , Css.property "width" areaSize
+                    , Css.property "height" areaSize
+                    , Css.property "border-radius" borderRadius
+                    , Css.property "overflow" "hidden"
+                    , Css.property "border" "1px solid var(--theme-border)"
+                    , Css.property "cursor"
+                        (if config.isDisabled then "not-allowed" else "crosshair")
+                    , Css.focusVisible
+                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                        , Css.property "outline-offset" "2px"
+                        ]
+                    ]
                 , Attr.attribute "role" "slider"
                 , Attr.attribute "aria-label" "Saturation and brightness"
                 , Attr.tabindex 0
                 ]
                 [ Html.div
-                    [ Attr.style "position" "absolute"
-                    , Attr.style "inset" "0"
-                    , Attr.style "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
+                    [ Css.css
+                        [ Css.property "position" "absolute"
+                        , Css.property "inset" "0"
+                        , Css.property "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
+                        ]
                     ]
                     []
                 , Html.div
-                    [ Attr.style "position" "absolute"
-                    , Attr.style "inset" "0"
-                    , Attr.style "background" "linear-gradient(to right, white, transparent)"
+                    [ Css.css
+                        [ Css.property "position" "absolute"
+                        , Css.property "inset" "0"
+                        , Css.property "background" "linear-gradient(to right, white, transparent)"
+                        ]
                     ]
                     []
                 , Html.div
-                    [ Attr.style "position" "absolute"
-                    , Attr.style "inset" "0"
-                    , Attr.style "background" "linear-gradient(to top, black, transparent)"
+                    [ Css.css
+                        [ Css.property "position" "absolute"
+                        , Css.property "inset" "0"
+                        , Css.property "background" "linear-gradient(to top, black, transparent)"
+                        ]
                     ]
                     []
                 ]
 
         hueSlider =
             Html.div
-                [ Attr.style "width" areaSize
-                , Attr.style "height" sliderHeight
-                , Attr.style "border-radius" borderRadius
-                , Attr.style "background" "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
-                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                , Attr.style "cursor"
-                    (if config.isDisabled then "not-allowed" else "pointer")
-                , Attr.style "position" "relative"
+                [ Css.css
+                    [ Css.property "width" areaSize
+                    , Css.property "height" sliderHeight
+                    , Css.property "border-radius" borderRadius
+                    , Css.property "background" "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
+                    , Css.property "border" "1px solid var(--theme-border)"
+                    , Css.property "cursor"
+                        (if config.isDisabled then "not-allowed" else "pointer")
+                    , Css.property "position" "relative"
+                    , Css.focusVisible
+                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                        , Css.property "outline-offset" "2px"
+                        ]
+                    ]
                 , Attr.attribute "role" "slider"
                 , Attr.attribute "aria-label" "Hue"
                 , Attr.attribute "aria-valuemin" "0"
@@ -288,16 +310,18 @@ view theme hexValue hue attrs =
                 , Attr.tabindex 0
                 ]
                 [ Html.div
-                    [ Attr.style "position" "absolute"
-                    , Attr.style "left" (String.fromFloat (toFloat hue / 360.0 * 100.0) ++ "%")
-                    , Attr.style "top" "50%"
-                    , Attr.style "transform" "translate(-50%, -50%)"
-                    , Attr.style "width" sliderHeight
-                    , Attr.style "height" sliderHeight
-                    , Attr.style "border-radius" theme.radii.full
-                    , Attr.style "border" "2px solid white"
-                    , Attr.style "box-shadow" "0 0 0 1px rgba(0,0,0,0.3)"
-                    , Attr.style "pointer-events" "none"
+                    [ Css.css
+                        [ Css.property "position" "absolute"
+                        , Css.property "left" (String.fromFloat (toFloat hue / 360.0 * 100.0) ++ "%")
+                        , Css.property "top" "50%"
+                        , Css.property "transform" "translate(-50%, -50%)"
+                        , Css.property "width" sliderHeight
+                        , Css.property "height" sliderHeight
+                        , Css.property "border-radius" "var(--theme-radius-full)"
+                        , Css.property "border" "2px solid white"
+                        , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3)"
+                        , Css.property "pointer-events" "none"
+                        ]
                     ]
                     []
                 ]
@@ -305,15 +329,21 @@ view theme hexValue hue attrs =
         alphaSlider =
             if config.hasAlpha then
                 [ Html.div
-                    [ Attr.style "width" areaSize
-                    , Attr.style "height" sliderHeight
-                    , Attr.style "border-radius" borderRadius
-                    , Attr.style "position" "relative"
-                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                    , Attr.style "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
-                    , Attr.style "background-size" "8px 8px"
-                    , Attr.style "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
-                    , Attr.style "overflow" "hidden"
+                    [ Css.css
+                        [ Css.property "width" areaSize
+                        , Css.property "height" sliderHeight
+                        , Css.property "border-radius" borderRadius
+                        , Css.property "position" "relative"
+                        , Css.property "border" "1px solid var(--theme-border)"
+                        , Css.property "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
+                        , Css.property "background-size" "8px 8px"
+                        , Css.property "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
+                        , Css.property "overflow" "hidden"
+                        , Css.focusVisible
+                            [ Css.property "outline" "2px solid var(--theme-ring)"
+                            , Css.property "outline-offset" "2px"
+                            ]
+                        ]
                     , Attr.attribute "role" "slider"
                     , Attr.attribute "aria-label" "Opacity"
                     , Attr.attribute "aria-valuemin" "0"
@@ -321,9 +351,11 @@ view theme hexValue hue attrs =
                     , Attr.tabindex 0
                     ]
                     [ Html.div
-                        [ Attr.style "position" "absolute"
-                        , Attr.style "inset" "0"
-                        , Attr.style "background" ("linear-gradient(to right, transparent, " ++ hexValue ++ ")")
+                        [ Css.css
+                            [ Css.property "position" "absolute"
+                            , Css.property "inset" "0"
+                            , Css.property "background" ("linear-gradient(to right, transparent, " ++ hexValue ++ ")")
+                            ]
                         ]
                         []
                     ]
@@ -334,17 +366,21 @@ view theme hexValue hue attrs =
         hexInput =
             if config.hasHexInput then
                 [ Html.div
-                    [ Attr.style "display" "flex"
-                    , Attr.style "align-items" "center"
-                    , Attr.style "gap" theme.spacing.sm
+                    [ Css.css
+                        [ Css.property "display" "flex"
+                        , Css.property "align-items" "center"
+                        , Css.property "gap" "var(--theme-spacing-sm)"
+                        ]
                     ]
                     [ Html.div
-                        [ Attr.style "width" "24px"
-                        , Attr.style "height" "24px"
-                        , Attr.style "border-radius" theme.radii.sm
-                        , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                        , Attr.style "background-color" hexValue
-                        , Attr.style "flex-shrink" "0"
+                        [ Css.css
+                            [ Css.property "width" "24px"
+                            , Css.property "height" "24px"
+                            , Css.property "border-radius" "var(--theme-radius-sm)"
+                            , Css.property "border" "1px solid var(--theme-border)"
+                            , Css.property "background-color" hexValue
+                            , Css.property "flex-shrink" "0"
+                            ]
                         , Attr.attribute "aria-hidden" "true"
                         ]
                         []
@@ -352,17 +388,28 @@ view theme hexValue hue attrs =
                         [ Attr.type_ "text"
                         , Attr.value hexValue
                         , Attr.disabled config.isDisabled
-                        , Attr.style "flex" "1"
-                        , Attr.style "min-width" "0"
-                        , Attr.style "padding" "0.25rem 0.5rem"
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-family" theme.typography.familyMono
-                        , Attr.style "color" theme.colors.fg
-                        , Attr.style "background-color" theme.colors.bg
-                        , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                        , Attr.style "border-radius" borderRadius
-                        , Attr.style "outline" "none"
-                        , Attr.style "box-sizing" "border-box"
+                        , Css.css
+                            ([ Css.property "flex" "1"
+                             , Css.property "min-width" "0"
+                             , Css.property "padding" "0.25rem 0.5rem"
+                             , Css.property "font-size" fontSize
+                             , Css.property "font-family" "var(--theme-font-family-mono)"
+                             , Css.property "color" "var(--theme-fg)"
+                             , Css.property "background-color" "var(--theme-bg)"
+                             , Css.property "border" "1px solid var(--theme-border)"
+                             , Css.property "border-radius" borderRadius
+                             , Css.property "outline" "none"
+                             , Css.property "box-sizing" "border-box"
+                             , Css.property "transition" "var(--theme-transition-fast)"
+                             , Css.hover
+                                [ Css.property "border-color" "var(--theme-border-hover)" ]
+                             , Css.focusVisible
+                                [ Css.property "outline" "2px solid var(--theme-ring)"
+                                , Css.property "outline-offset" "2px"
+                                ]
+                             ]
+                                ++ Styles.disabledStyle
+                            )
                         , Attr.attribute "aria-label" "Hex color value"
                         ]
                         []
@@ -372,12 +419,14 @@ view theme hexValue hue attrs =
                 []
     in
     Html.div
-        ([ Attr.style "display" "inline-flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "gap" theme.spacing.sm
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "opacity"
-            (if config.isDisabled then "0.5" else "1")
+        ([ Css.css
+            ([ Css.property "display" "inline-flex"
+             , Css.property "flex-direction" "column"
+             , Css.property "gap" "var(--theme-spacing-sm)"
+             , Css.property "font-family" "var(--theme-font-family)"
+             ]
+                ++ Styles.disabledStyle
+            )
          , Attr.attribute "role" "group"
          , Attr.attribute "aria-label" "Color picker"
          ]

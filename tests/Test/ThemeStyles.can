@@ -1,0 +1,121 @@
+module Test.ThemeStyles exposing (main)
+
+{-| Tests for Theme.Styles centralized style module. -}
+
+import Theme.Recipe as Recipe
+import Theme.Styles as Styles
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Styles"
+        [ schemeVarTests
+        , schemeFgVarTests
+        , schemeHoverVarTests
+        , schemeActiveVarTests
+        , schemeSubtleVarTests
+        , styleOutputTests
+        ]
+
+
+schemeVarTests : Test
+schemeVarTests =
+    describe "schemeVar"
+        [ test "Primary maps to theme-primary" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Primary) "theme-primary"
+        , test "Secondary maps to theme-secondary" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Secondary) "theme-secondary"
+        , test "Accent maps to theme-accent" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Accent) "theme-accent"
+        , test "Neutral maps to theme-neutral" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Neutral) "theme-neutral"
+        , test "Success maps to theme-success" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Success) "theme-success"
+        , test "Warning maps to theme-warning" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Warning) "theme-warning"
+        , test "Danger maps to theme-danger" <| \_ ->
+            Expect.equal (Styles.schemeVar Recipe.Danger) "theme-danger"
+        ]
+
+
+schemeFgVarTests : Test
+schemeFgVarTests =
+    describe "schemeFgVar"
+        [ test "Primary maps to theme-primary-fg" <| \_ ->
+            Expect.equal (Styles.schemeFgVar Recipe.Primary) "theme-primary-fg"
+        , test "Danger maps to theme-danger-fg" <| \_ ->
+            Expect.equal (Styles.schemeFgVar Recipe.Danger) "theme-danger-fg"
+        , test "Success maps to theme-success-fg" <| \_ ->
+            Expect.equal (Styles.schemeFgVar Recipe.Success) "theme-success-fg"
+        ]
+
+
+schemeHoverVarTests : Test
+schemeHoverVarTests =
+    describe "schemeHoverVar"
+        [ test "Primary maps to theme-primary-hover" <| \_ ->
+            Expect.equal (Styles.schemeHoverVar Recipe.Primary) "theme-primary-hover"
+        , test "Danger maps to theme-danger-hover" <| \_ ->
+            Expect.equal (Styles.schemeHoverVar Recipe.Danger) "theme-danger-hover"
+        , test "Neutral maps to theme-neutral-hover" <| \_ ->
+            Expect.equal (Styles.schemeHoverVar Recipe.Neutral) "theme-neutral-hover"
+        ]
+
+
+schemeActiveVarTests : Test
+schemeActiveVarTests =
+    describe "schemeActiveVar"
+        [ test "Primary maps to theme-primary-active" <| \_ ->
+            Expect.equal (Styles.schemeActiveVar Recipe.Primary) "theme-primary-active"
+        , test "Secondary maps to theme-secondary-active" <| \_ ->
+            Expect.equal (Styles.schemeActiveVar Recipe.Secondary) "theme-secondary-active"
+        , test "Neutral maps to theme-neutral-active" <| \_ ->
+            Expect.equal (Styles.schemeActiveVar Recipe.Neutral) "theme-neutral-active"
+        , test "Success maps to theme-success-active" <| \_ ->
+            Expect.equal (Styles.schemeActiveVar Recipe.Success) "theme-success-active"
+        , test "Warning maps to theme-warning-active" <| \_ ->
+            Expect.equal (Styles.schemeActiveVar Recipe.Warning) "theme-warning-active"
+        , test "Danger maps to theme-danger-active" <| \_ ->
+            Expect.equal (Styles.schemeActiveVar Recipe.Danger) "theme-danger-active"
+        ]
+
+
+schemeSubtleVarTests : Test
+schemeSubtleVarTests =
+    describe "schemeSubtleVar"
+        [ test "Primary maps to theme-primary-subtle" <| \_ ->
+            Expect.equal (Styles.schemeSubtleVar Recipe.Primary) "theme-primary-subtle"
+        , test "Danger maps to theme-danger-subtle" <| \_ ->
+            Expect.equal (Styles.schemeSubtleVar Recipe.Danger) "theme-danger-subtle"
+        ]
+
+
+styleOutputTests : Test
+styleOutputTests =
+    describe "typed style outputs"
+        [ test "paddingForSize returns non-empty style list" <| \_ ->
+            Expect.notEqual (List.length (Styles.paddingForSize Recipe.Md)) 0
+        , test "sizeStyles combines padding, font, and radius" <| \_ ->
+            Expect.true "sizeStyles should have at least 3 entries"
+                (List.length (Styles.sizeStyles Recipe.Md) >= 3)
+        , test "focusRing is non-empty" <| \_ ->
+            Expect.notEqual (List.length Styles.focusRing) 0
+        , test "interactiveBase is non-empty" <| \_ ->
+            Expect.notEqual (List.length Styles.interactiveBase) 0
+        , test "disabledStyle is non-empty" <| \_ ->
+            Expect.notEqual (List.length Styles.disabledStyle) 0
+        , test "inputBase returns non-empty list" <| \_ ->
+            Expect.notEqual (List.length (Styles.inputBase Recipe.Md)) 0
+        , test "visualStyles Solid returns non-empty" <| \_ ->
+            Expect.notEqual (List.length (Styles.visualStyles Recipe.Primary Recipe.Solid)) 0
+        , test "visualStyles Outline returns non-empty" <| \_ ->
+            Expect.notEqual (List.length (Styles.visualStyles Recipe.Primary Recipe.Outline)) 0
+        , test "visualStyles Ghost returns non-empty" <| \_ ->
+            Expect.notEqual (List.length (Styles.visualStyles Recipe.Primary Recipe.Ghost)) 0
+        , test "visualStyles Subtle returns non-empty" <| \_ ->
+            Expect.notEqual (List.length (Styles.visualStyles Recipe.Primary Recipe.Subtle)) 0
+        , test "colorSchemeVars returns 5 entries" <| \_ ->
+            Expect.equal (List.length (Styles.colorSchemeVars Recipe.Primary)) 5
+        ]

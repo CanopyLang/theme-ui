@@ -1,0 +1,51 @@
+module Test.ThemeProvider exposing (main)
+
+import Theme
+import Html
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.provider"
+        [ test "renders with single theme" <| \_ ->
+            let
+                _ = Theme.provider [ Theme.config "light" Theme.light ] "light" [ Html.text "content" ]
+            in
+            Expect.pass
+        , test "renders with multiple themes" <| \_ ->
+            let
+                _ = Theme.provider
+                        [ Theme.config "light" Theme.light
+                        , Theme.config "dark" Theme.dark
+                        , Theme.config "ocean" Theme.ocean
+                        ]
+                        "dark"
+                        [ Html.text "content" ]
+            in
+            Expect.pass
+        , test "renders with all five themes" <| \_ ->
+            let
+                _ = Theme.provider
+                        [ Theme.config "light" Theme.light
+                        , Theme.config "dark" Theme.dark
+                        , Theme.config "ocean" Theme.ocean
+                        , Theme.config "forest" Theme.forest
+                        , Theme.config "rose" Theme.rose
+                        ]
+                        "ocean"
+                        []
+            in
+            Expect.pass
+        , test "config creates named theme" <| \_ ->
+            let
+                tc = Theme.config "myTheme" Theme.light
+            in
+            Expect.equal tc.name "myTheme"
+        , test "all built-in themes have non-empty primary" <| \_ ->
+            Expect.true "all themes have primary"
+                (List.all (\t -> t.colors.primary /= "")
+                    [ Theme.light, Theme.dark, Theme.ocean, Theme.forest, Theme.rose ]
+                )
+        ]

@@ -4,11 +4,13 @@ module Theme.TreeView exposing
     , node
     )
 
-{-| Themed tree view wrapping `Ui.TreeView` with visual styling from
-the design system.
+{-| Themed tree view wrapping `Ui.TreeView` with visual styling via
+CSS custom properties.
 
 Renders a recursive tree of expandable/selectable nodes with themed
 indentation, selection highlighting, and expand/collapse indicators.
+No Theme record is needed -- the component reads all styling from the
+CSS cascade.
 
 # View
 @docs view
@@ -17,10 +19,11 @@ indentation, selection highlighting, and expand/collapse indicators.
 @docs Attribute, node
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.TreeView as TreeView
 
 
@@ -55,9 +58,10 @@ node n =
 -- VIEW
 
 
-{-| Render a themed tree view. -}
-view : Theme -> String -> (TreeView.Msg -> msg) -> List (Attribute msg) -> TreeView.State -> Html.Html msg
-view theme id toMsg attrs state =
+{-| Render a themed tree view. No Theme argument needed -- styling
+comes from the CSS cascade. -}
+view : String -> (TreeView.Msg -> msg) -> List (Attribute msg) -> TreeView.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -65,8 +69,8 @@ view theme id toMsg attrs state =
         simpleAttrs =
             List.map TreeView.simpleNode config.nodes
                 ++ [ TreeView.simpleOnMsg toMsg
-                   , TreeView.simpleRenderTree (themedTree theme)
-                   , TreeView.simpleRenderNode (themedNode theme)
+                   , TreeView.simpleRenderTree themedTree
+                   , TreeView.simpleRenderNode themedNode
                    ]
     in
     TreeView.simple id simpleAttrs state
@@ -75,21 +79,23 @@ view theme id toMsg attrs state =
 -- STYLES
 
 
-themedTree : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedTree theme htmlAttrs children =
-    let
-        styles =
-            [ Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" theme.typography.md
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "outline" "none"
-            ]
-    in
-    Html.div (htmlAttrs ++ styles) children
+themedTree : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedTree htmlAttrs children =
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.property "font-family" "var(--theme-font-family)"
+                    , Css.property "font-size" "var(--theme-font-md)"
+                    , Css.property "color" "var(--theme-fg)"
+                    , Css.property "outline" "none"
+                    ]
+               ]
+        )
+        children
 
 
-themedNode : Theme -> TreeView.TreeNode -> { isExpanded : Bool, isSelected : Bool, level : Int } -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedNode theme (TreeView.TreeNode rec) status htmlAttrs children =
+themedNode : TreeView.TreeNode -> { isExpanded : Bool, isSelected : Bool, level : Int } -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedNode (TreeView.TreeNode rec) status htmlAttrs children =
     let
         indent =
             String.fromInt ((status.level - 1) * 16) ++ "px"
@@ -100,51 +106,61 @@ themedNode theme (TreeView.TreeNode rec) status htmlAttrs children =
         expandIndicator =
             if hasChildren then
                 if status.isExpanded then
-                    Html.span [ Attr.style "margin-right" theme.spacing.xs ] [ Html.text "\u{25BC}" ]
+                    Html.span [ Css.css [ Css.property "margin-right" "var(--theme-spacing-xs)" ] ] [ Html.text "\u{25BC}" ]
                 else
-                    Html.span [ Attr.style "margin-right" theme.spacing.xs ] [ Html.text "\u{25B6}" ]
+                    Html.span [ Css.css [ Css.property "margin-right" "var(--theme-spacing-xs)" ] ] [ Html.text "\u{25B6}" ]
             else
-                Html.span [ Attr.style "margin-right" theme.spacing.xs, Attr.style "visibility" "hidden" ] [ Html.text "\u{25B6}" ]
+                Html.span [ Css.css [ Css.property "margin-right" "var(--theme-spacing-xs)", Css.property "visibility" "hidden" ] ] [ Html.text "\u{25B6}" ]
 
         bgColor =
             if status.isSelected then
-                theme.colors.primary
+                "var(--theme-primary)"
             else
                 "transparent"
 
         fgColor =
             if status.isSelected then
-                theme.colors.primaryFg
+                "var(--theme-primary-fg)"
             else
-                theme.colors.fg
-
-        focusStyles =
-            [ Attr.style "outline" "none" ]
-
-        styles =
-            [ Attr.style "padding-left" indent
-            , Attr.style "cursor" "pointer"
-            , Attr.style "user-select" "none"
-            ]
-
-        labelStyles =
-            [ Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
-            , Attr.style "background-color" bgColor
-            , Attr.style "color" fgColor
-            , Attr.style "border-radius" theme.radii.sm
-            , Attr.style "transition" theme.transitions.fast
-            ]
+                "var(--theme-fg)"
 
         disabledStyles =
             if rec.disabled then
-                [ Attr.style "opacity" "0.5", Attr.style "cursor" "not-allowed" ]
+                [ Css.property "opacity" "0.5", Css.property "cursor" "not-allowed" ]
             else
                 []
     in
-    Html.div (styles ++ disabledStyles)
-        [ Html.div (htmlAttrs ++ labelStyles ++ focusStyles)
+    Html.div
+        [ Css.css
+            ([ Css.property "padding-left" indent
+             , Css.property "cursor" "pointer"
+             , Css.property "user-select" "none"
+             ]
+             ++ disabledStyles
+            )
+        ]
+        [ Html.div
+            (htmlAttrs
+                ++ [ Css.css
+                        [ Css.property "display" "flex"
+                        , Css.property "align-items" "center"
+                        , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+                        , Css.property "background-color" bgColor
+                        , Css.property "color" fgColor
+                        , Css.property "border-radius" "var(--theme-radius-sm)"
+                        , Css.property "transition" "var(--theme-transition-fast)"
+                        , Css.property "outline" "none"
+                        , Css.hover
+                            [ Css.property "background-color"
+                                (if status.isSelected then "var(--theme-primary-hover)" else "var(--theme-bg-subtle)")
+                            ]
+                        , Css.focusVisible
+                            [ Css.property "outline" "2px solid var(--theme-ring)"
+                            , Css.property "outline-offset" "2px"
+                            ]
+                        ]
+                   ]
+            )
             [ expandIndicator
             , Html.span [] [ Html.text rec.label ]
             ]

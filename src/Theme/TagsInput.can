@@ -6,7 +6,8 @@ module Theme.TagsInput exposing
     )
 
 {-| Themed tags input wrapping `Ui.TagsInput` with visual styling from
-the design system.
+the design system. No Theme record is needed -- the component reads
+all styling from CSS custom properties set by the theme provider.
 
 Renders a text input with tag chips that can be added via Enter and
 removed via Backspace or remove buttons, themed with colors, borders,
@@ -19,10 +20,12 @@ and spacing tokens.
 @docs Attribute, placeholder, maxTags, disabled, sm, md, lg
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.TagsInput as TagsInput
 
 
@@ -88,11 +91,11 @@ lg = Attribute (\c -> { c | size = Recipe.Lg })
 -- VIEW
 
 
-{-| Render a themed tags input. Takes a theme, unique id, accessible
-label, message wrapper, configuration attributes, and component
-state. -}
-view : Theme -> String -> String -> (TagsInput.Msg -> msg) -> List (Attribute msg) -> TagsInput.State -> Html.Html msg
-view theme id label toMsg attrs state =
+{-| Render a themed tags input. Takes a unique id, accessible label,
+message wrapper, configuration attributes, and component state.
+No Theme argument needed -- styling comes from the CSS cascade. -}
+view : String -> String -> (TagsInput.Msg -> msg) -> List (Attribute msg) -> TagsInput.State -> Html.Html msg
+view id label toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -100,10 +103,10 @@ view theme id label toMsg attrs state =
         simpleAttrs =
             [ TagsInput.simpleOnMsg toMsg
             , TagsInput.simplePlaceholder config.placeholder
-            , TagsInput.simpleRenderContainer (themedContainer theme config)
-            , TagsInput.simpleRenderTag (themedTag theme config)
-            , TagsInput.simpleRenderInput (themedInput theme config)
-            , TagsInput.simpleRenderRemoveButton (themedRemoveButton theme)
+            , TagsInput.simpleRenderContainer (themedContainer config)
+            , TagsInput.simpleRenderTag (themedTag config)
+            , TagsInput.simpleRenderInput (themedInput config)
+            , TagsInput.simpleRenderRemoveButton themedRemoveButton
             ]
                 ++ maxTagsAttr config
                 ++ disabledAttr config
@@ -126,89 +129,96 @@ disabledAttr config =
 -- STYLES
 
 
-themedContainer : Theme -> Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedContainer theme config htmlAttrs children =
+themedContainer : Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedContainer config htmlAttrs children =
     Html.div
-        (htmlAttrs ++
-            [ Attr.style "display" "flex"
-            , Attr.style "flex-wrap" "wrap"
-            , Attr.style "gap" theme.spacing.xs
-            , Attr.style "padding" theme.spacing.sm
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "background-color" theme.colors.bg
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
-            , Attr.style "align-items" "center"
-            ])
+        (htmlAttrs
+            ++ [ Css.css
+                    ([ Css.display V.flex_
+                     , Css.property "flex-wrap" "wrap"
+                     , Css.property "gap" "var(--theme-spacing-xs)"
+                     , Css.property "padding" "var(--theme-spacing-sm)"
+                     , Css.property "border" "1px solid var(--theme-border)"
+                     , Css.borderRadius (V.varValue "theme-radius-md")
+                     , Css.backgroundColor (V.varValue "theme-bg")
+                     , Css.property "font-family" "inherit"
+                     , Styles.fontForSize config.size
+                     , Css.alignItems V.center
+                     , Css.hover
+                        [ Css.borderColor (V.varValue "theme-border-hover") ]
+                     ]
+                     ++ Styles.focusRing
+                     ++ Styles.disabledStyle
+                    )
+               ]
+        )
         children
 
 
-themedTag : Theme -> Config -> String -> Int -> { isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedTag theme _ tagVal _ status htmlAttrs =
+themedTag : Config -> String -> Int -> { isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedTag _ tagVal _ status htmlAttrs =
     let
-        focusRing =
+        focusRingStyles =
             if status.isFocused then
-                [ Attr.style "box-shadow" ("0 0 0 2px " ++ theme.colors.ring) ]
+                [ Css.property "box-shadow" "0 0 0 2px var(--theme-ring)" ]
             else
                 []
-
-        styles =
-            [ Attr.style "display" "inline-flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "gap" theme.spacing.xs
-            , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
-            , Attr.style "background-color" theme.colors.bgMuted
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "border-radius" theme.radii.sm
-            , Attr.style "font-size" "inherit"
-            , Attr.style "outline" "none"
-            ]
     in
-    Html.span (htmlAttrs ++ styles ++ focusRing) [ Html.text tagVal ]
+    Html.span
+        (htmlAttrs
+            ++ [ Css.css
+                    ([ Css.display V.inlineFlex
+                     , Css.alignItems V.center
+                     , Css.property "gap" "var(--theme-spacing-xs)"
+                     , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+                     , Css.backgroundColor (V.varValue "theme-bg-muted")
+                     , Css.color (V.varValue "theme-fg")
+                     , Css.borderRadius (V.varValue "theme-radius-sm")
+                     , Css.property "font-size" "inherit"
+                     , Css.outlineNone
+                     ] ++ focusRingStyles)
+               ]
+        )
+        [ Html.text tagVal ]
 
 
-themedInput : Theme -> Config -> List (Html.Attribute msg) -> Html.Html msg
-themedInput theme config htmlAttrs =
-    let
-        styles =
-            [ Attr.style "border" "none"
-            , Attr.style "outline" "none"
-            , Attr.style "flex" "1"
-            , Attr.style "min-width" "4rem"
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" "inherit"
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background" "transparent"
-            , Attr.style "padding" theme.spacing.xs
-            ]
-    in
-    Html.input (htmlAttrs ++ styles) []
+themedInput : Config -> List (Html.Attribute msg) -> Html.Html msg
+themedInput config htmlAttrs =
+    Html.input
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.property "border" "none"
+                    , Css.outlineNone
+                    , Css.flexGrow (V.num 1)
+                    , Css.property "min-width" "4rem"
+                    , Css.property "font-family" "inherit"
+                    , Css.property "font-size" "inherit"
+                    , Css.color (V.varValue "theme-fg")
+                    , Css.property "background" "transparent"
+                    , Css.property "padding" "var(--theme-spacing-xs)"
+                    ]
+               ]
+        )
+        []
 
 
-themedRemoveButton : Theme -> Int -> List (Html.Attribute msg) -> Html.Html msg
-themedRemoveButton theme _ htmlAttrs =
-    let
-        styles =
-            [ Attr.style "background" "none"
-            , Attr.style "border" "none"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "color" theme.colors.fgMuted
-            , Attr.style "font-size" "0.75em"
-            , Attr.style "padding" "0"
-            , Attr.style "line-height" "1"
-            , Attr.style "display" "inline-flex"
-            , Attr.style "align-items" "center"
-            ]
-    in
-    Html.button (htmlAttrs ++ styles) [ Html.text "\u{00D7}" ]
-
-
-fontForSize : Theme -> Recipe.Size -> String
-fontForSize theme size =
-    case size of
-        Recipe.Xs -> theme.typography.xs
-        Recipe.Sm -> theme.typography.sm
-        Recipe.Md -> theme.typography.md
-        Recipe.Lg -> theme.typography.lg
-        Recipe.Xl -> theme.typography.xl
+themedRemoveButton : Int -> List (Html.Attribute msg) -> Html.Html msg
+themedRemoveButton _ htmlAttrs =
+    Html.button
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.property "background" "none"
+                    , Css.property "border" "none"
+                    , Css.cursor V.pointer
+                    , Css.color (V.varValue "theme-fg-muted")
+                    , Css.property "font-size" "0.75em"
+                    , Css.property "padding" "0"
+                    , Css.property "line-height" "1"
+                    , Css.display V.inlineFlex
+                    , Css.alignItems V.center
+                    , Css.hover
+                        [ Css.color (V.varValue "theme-fg") ]
+                    ]
+               ]
+        )
+        [ Html.text "\u{00D7}" ]

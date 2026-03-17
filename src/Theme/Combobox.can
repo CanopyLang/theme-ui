@@ -5,7 +5,8 @@ module Theme.Combobox exposing
     )
 
 {-| Themed combobox wrapping `Ui.Combobox` with visual styling from the
-design system.
+design system. No Theme record is needed -- the component reads all
+styling from CSS custom properties set by the theme provider.
 
 Renders an accessible autocomplete input with a themed dropdown listbox.
 Options are highlighted with the primary color on active state.
@@ -17,10 +18,12 @@ Options are highlighted with the primary color on active state.
 @docs option, optionDisabled, placeholder, sm, md, lg
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Combobox as Combobox
 
 
@@ -89,19 +92,19 @@ lg =
 -- VIEW
 
 
-{-| Render a themed combobox. Takes a theme, unique id, toLabel
-function, message wrapper, configuration attributes, and component
-state.
+{-| Render a themed combobox. Takes a unique id, toLabel function,
+message wrapper, configuration attributes, and component state.
+No Theme argument needed -- styling comes from the CSS cascade.
 
-    Theme.Combobox.view theme "fruit-search" fruitToString ComboboxMsg
+    Theme.Combobox.view "fruit-search" fruitToString ComboboxMsg
         [ Theme.Combobox.option Apple "Apple"
         , Theme.Combobox.option Banana "Banana"
         , Theme.Combobox.placeholder "Search fruits..."
         ]
         model.comboboxState
 -}
-view : Theme -> String -> (value -> String) -> (Combobox.Msg -> msg) -> List (Attribute value msg) -> Combobox.State -> Html.Html msg
-view theme id toLabel toMsg attrs state =
+view : String -> (value -> String) -> (Combobox.Msg -> msg) -> List (Attribute value msg) -> Combobox.State -> Html.Html msg
+view id toLabel toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -115,9 +118,9 @@ view theme id toLabel toMsg attrs state =
             ) config.options
                 ++ [ Combobox.simpleOnMsg toMsg
                    , Combobox.simplePlaceholder config.placeholder
-                   , Combobox.simpleRenderInput (themedInput theme config)
-                   , Combobox.simpleRenderOption (themedOption theme config)
-                   , Combobox.simpleRenderListbox (themedListbox theme)
+                   , Combobox.simpleRenderInput (themedInput config)
+                   , Combobox.simpleRenderOption (themedOption config)
+                   , Combobox.simpleRenderListbox themedListbox
                    ]
     in
     Combobox.simple id toLabel simpleAttrs state
@@ -126,94 +129,69 @@ view theme id toLabel toMsg attrs state =
 -- STYLES
 
 
-themedInput : Theme -> Config value -> { isOpen : Bool, value : String } -> List (Html.Attribute msg) -> Html.Html msg
-themedInput theme config _ htmlAttrs =
-    let
-        styles =
-            [ Attr.style "width" "100%"
-            , Attr.style "padding" (paddingForSize theme config.size)
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "outline" "none"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "box-sizing" "border-box"
-            ]
-    in
-    Html.input (htmlAttrs ++ styles) []
+themedInput : Config value -> { isOpen : Bool, value : String } -> List (Html.Attribute msg) -> Html.Html msg
+themedInput config _ htmlAttrs =
+    Html.input
+        (htmlAttrs
+            ++ [ Css.css
+                    (Styles.inputBase config.size)
+               ]
+        )
+        []
 
 
-themedListbox : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedListbox theme htmlAttrs children =
-    let
-        styles =
-            [ Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "box-shadow" theme.shadows.md
-            , Attr.style "margin-top" theme.spacing.xs
-            , Attr.style "overflow" "hidden"
-            , Attr.style "max-height" "15rem"
-            , Attr.style "overflow-y" "auto"
-            ]
-    in
-    Html.div (htmlAttrs ++ styles) children
+themedListbox : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedListbox htmlAttrs children =
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.backgroundColor (V.varValue "theme-bg")
+                    , Css.property "border" "1px solid var(--theme-border)"
+                    , Css.borderRadius (V.varValue "theme-radius-md")
+                    , Css.property "box-shadow" "var(--theme-shadow-md)"
+                    , Css.property "margin-top" "var(--theme-spacing-xs)"
+                    , Css.overflow V.hidden
+                    , Css.property "max-height" "15rem"
+                    , Css.overflowY V.auto
+                    ]
+               ]
+        )
+        children
 
 
-themedOption : Theme -> Config value -> Combobox.Option value -> { isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedOption theme config opt status htmlAttrs =
+themedOption : Config value -> Combobox.Option value -> { isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedOption config opt status htmlAttrs =
     let
         bgColor =
             if status.isActive then
-                theme.colors.primary
+                V.varValue "theme-primary"
             else
-                theme.colors.bg
+                V.varValue "theme-bg"
 
         fgColor =
             if status.isActive then
-                theme.colors.primaryFg
+                V.varValue "theme-primary-fg"
             else
-                theme.colors.fg
+                V.varValue "theme-fg"
 
         styles =
-            [ Attr.style "padding" (paddingForSize theme config.size)
-            , Attr.style "background-color" bgColor
-            , Attr.style "color" fgColor
-            , Attr.style "cursor" "pointer"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
-            ]
+            Styles.paddingForSize config.size
+                ++ [ Css.backgroundColor bgColor
+                   , Css.color fgColor
+                   , Css.cursor V.pointer
+                   , Css.property "transition" "var(--theme-transition-fast)"
+                   , Css.property "font-family" "inherit"
+                   , Styles.fontForSize config.size
+                   ]
 
         disabledStyles =
             if opt.disabled then
-                [ Attr.style "opacity" "0.5"
-                , Attr.style "cursor" "not-allowed"
+                [ Css.opacity (V.num 0.5)
+                , Css.cursor V.notAllowed
                 ]
             else
                 []
     in
-    Html.div (htmlAttrs ++ styles ++ disabledStyles) [ Html.text opt.label ]
-
-
-fontForSize : Theme -> Recipe.Size -> String
-fontForSize theme size =
-    case size of
-        Recipe.Xs -> theme.typography.xs
-        Recipe.Sm -> theme.typography.sm
-        Recipe.Md -> theme.typography.md
-        Recipe.Lg -> theme.typography.lg
-        Recipe.Xl -> theme.typography.xl
-
-
-paddingForSize : Theme -> Recipe.Size -> String
-paddingForSize theme size =
-    case size of
-        Recipe.Xs -> theme.spacing.xs ++ " " ++ theme.spacing.sm
-        Recipe.Sm -> theme.spacing.sm ++ " " ++ theme.spacing.md
-        Recipe.Md -> theme.spacing.md ++ " " ++ theme.spacing.lg
-        Recipe.Lg -> theme.spacing.lg ++ " " ++ theme.spacing.xl
-        Recipe.Xl -> theme.spacing.xl ++ " " ++ theme.spacing.xxl
+    Html.div
+        (htmlAttrs ++ [ Css.css (styles ++ disabledStyles) ])
+        [ Html.text opt.label ]

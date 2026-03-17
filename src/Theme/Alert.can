@@ -7,7 +7,8 @@ module Theme.Alert exposing
 
 {-| Themed alert banner for displaying status messages with semantic
 color coding. Renders a styled `div` with `role="alert"` and optional
-close button.
+close button. Styling uses CSS custom properties -- no Theme record
+needed.
 
 # View
 @docs Attribute, view
@@ -22,11 +23,12 @@ close button.
 @docs closable, onClose, htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
 import Html.Events as Events
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -138,31 +140,37 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed alert. The first argument is the theme, the second
-is the message text, and the third is a list of attributes.
+{-| Render a themed alert. The first argument is the message text, and
+the second is a list of attributes. No Theme argument needed -- styling
+comes from the CSS cascade.
 
-    Theme.Alert.view theme "Operation completed."
+    Theme.Alert.view "Operation completed."
         [ Theme.Alert.success
         , Theme.Alert.closable
         , Theme.Alert.onClose DismissAlert
         ]
 -}
-view : Theme -> String -> List (Attribute msg) -> Html.Html msg
-view theme message attrs =
+view : String -> List (Attribute msg) -> Html.Html msg
+view message attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        styles =
-            alertStyles theme config
+        colorVar =
+            severityColorVar config.severity
+
+        subtleVar =
+            severitySubtleVar config.severity
 
         iconEl =
             case config.iconContent of
                 Just ic ->
                     [ Html.span
-                        [ Attr.style "display" "inline-flex"
-                        , Attr.style "flex-shrink" "0"
-                        , Attr.style "margin-right" theme.spacing.sm
+                        [ Css.css
+                            [ Css.property "display" "inline-flex"
+                            , Css.property "flex-shrink" "0"
+                            , Css.property "margin-right" "var(--theme-spacing-sm)"
+                            ]
                         ]
                         [ ic ]
                     ]
@@ -174,8 +182,10 @@ view theme message attrs =
             case config.titleText of
                 Just t ->
                     [ Html.div
-                        [ Attr.style "font-weight" theme.typography.weightSemibold
-                        , Attr.style "margin-bottom" "0.25em"
+                        [ Css.css
+                            [ Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                            , Css.property "margin-bottom" "0.25em"
+                            ]
                         ]
                         [ Html.text t ]
                     ]
@@ -195,15 +205,23 @@ view theme message attrs =
                                 []
                 in
                 [ Html.button
-                    ([ Attr.style "background" "none"
-                     , Attr.style "border" "none"
-                     , Attr.style "color" "inherit"
-                     , Attr.style "cursor" "pointer"
-                     , Attr.style "padding" "0.25em"
-                     , Attr.style "margin-left" "auto"
-                     , Attr.style "font-size" "1.25em"
-                     , Attr.style "line-height" "1"
-                     , Attr.style "opacity" "0.7"
+                    ([ Css.css
+                        [ Css.property "background" "none"
+                        , Css.property "border" "none"
+                        , Css.property "color" "inherit"
+                        , Css.property "cursor" "pointer"
+                        , Css.property "padding" "0.25em"
+                        , Css.property "margin-left" "auto"
+                        , Css.property "font-size" "1.25em"
+                        , Css.property "line-height" "1"
+                        , Css.property "opacity" "0.7"
+                        , Css.hover
+                            [ Css.property "opacity" "1" ]
+                        , Css.focusVisible
+                            [ Css.property "outline" "2px solid var(--theme-ring)"
+                            , Css.property "outline-offset" "2px"
+                            ]
+                        ]
                      , Attr.attribute "aria-label" "Close"
                      ]
                         ++ closeHandler
@@ -217,13 +235,28 @@ view theme message attrs =
             titleEl ++ [ Html.text message ]
     in
     Html.div
-        ([ Attr.attribute "role" "alert" ] ++ styles ++ config.htmlAttrs)
+        ([ Attr.attribute "role" "alert"
+         , Css.css
+            [ Css.property "background-color" ("var(--" ++ subtleVar ++ ")")
+            , Css.property "color" ("var(--" ++ colorVar ++ ")")
+            , Css.property "border-left" ("4px solid var(--" ++ colorVar ++ ")")
+            , Css.property "border-radius" "var(--theme-radius-md)"
+            , Css.property "padding" "var(--theme-spacing-md) var(--theme-spacing-lg)"
+            , Css.property "font-size" "var(--theme-font-sm)"
+            , Css.property "line-height" "var(--theme-line-height-normal)"
+            , Css.property "font-family" "inherit"
+            ]
+         ]
+            ++ config.htmlAttrs
+        )
         [ Html.div
-            [ Attr.style "display" "flex"
-            , Attr.style "align-items" "flex-start"
+            [ Css.css
+                [ Css.property "display" "flex"
+                , Css.property "align-items" "flex-start"
+                ]
             ]
             (iconEl
-                ++ [ Html.div [ Attr.style "flex" "1" ] bodyContent ]
+                ++ [ Html.div [ Css.css [ Css.property "flex" "1" ] ] bodyContent ]
                 ++ closeBtn
             )
         ]
@@ -232,56 +265,33 @@ view theme message attrs =
 -- STYLING
 
 
-alertStyles : Theme -> AlertConfig msg -> List (Html.Attribute msg)
-alertStyles theme config =
-    let
-        bgColor =
-            severityBg theme config.severity
-
-        borderColor =
-            severityColor theme config.severity
-
-        textColor =
-            severityColor theme config.severity
-    in
-    [ Attr.style "background-color" bgColor
-    , Attr.style "color" textColor
-    , Attr.style "border-left" ("4px solid " ++ borderColor)
-    , Attr.style "border-radius" theme.radii.md
-    , Attr.style "padding" (theme.spacing.md ++ " " ++ theme.spacing.lg)
-    , Attr.style "font-size" theme.typography.sm
-    , Attr.style "line-height" theme.typography.lineHeightNormal
-    , Attr.style "font-family" "inherit"
-    ]
-
-
-severityColor : Theme -> Severity -> String
-severityColor theme severity =
+severityColorVar : Severity -> String
+severityColorVar severity =
     case severity of
         Info ->
-            theme.colors.primary
+            "theme-primary"
 
         Success_ ->
-            theme.colors.success
+            "theme-success"
 
         Warning_ ->
-            theme.colors.warning
+            "theme-warning"
 
         Danger_ ->
-            theme.colors.danger
+            "theme-danger"
 
 
-severityBg : Theme -> Severity -> String
-severityBg theme severity =
+severitySubtleVar : Severity -> String
+severitySubtleVar severity =
     case severity of
         Info ->
-            theme.colors.primary ++ "1a"
+            "theme-primary-subtle"
 
         Success_ ->
-            theme.colors.success ++ "1a"
+            "theme-success-subtle"
 
         Warning_ ->
-            theme.colors.warning ++ "1a"
+            "theme-warning-subtle"
 
         Danger_ ->
-            theme.colors.danger ++ "1a"
+            "theme-danger-subtle"

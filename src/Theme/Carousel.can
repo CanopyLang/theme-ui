@@ -7,7 +7,8 @@ module Theme.Carousel exposing
     )
 
 {-| Themed image and content carousel. Renders a horizontal slide container
-with optional navigation arrows and page indicators.
+with optional navigation arrows and page indicators. Styling uses CSS
+custom properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -25,10 +26,12 @@ with optional navigation arrows and page indicators.
 @docs htmlAttributes
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -176,40 +179,35 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed carousel. Takes a theme, the index of the currently
-visible slide, the list of slide content, and a list of attributes.
+{-| Render a themed carousel. Takes the index of the currently visible
+slide, the list of slide content, and a list of attributes. No Theme
+argument needed -- styling comes from the CSS cascade.
 
-    Theme.Carousel.view theme 0
+    Theme.Carousel.view 0
         [ Html.img [ Attr.src "photo1.jpg" ] []
         , Html.img [ Attr.src "photo2.jpg" ] []
         ]
         [ Theme.Carousel.showArrows True ]
 -}
-view : Theme -> Int -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
-view theme activeIndex slides attrs =
+view : Int -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
+view activeIndex slides attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        accentColor =
-            schemeColor theme config.colorScheme
+        accentVar =
+            Styles.schemeVar config.colorScheme
 
         slideCount =
             List.length slides
-
-        fontSize =
-            Recipe.sizeToFont config.size
-
-        borderRadius =
-            Recipe.sizeToRadius config.size
 
         arrowSize =
             arrowSizeForRecipeSize config.size
 
         arrowElements =
             if config.hasArrows && slideCount > 1 then
-                [ viewArrow theme config arrowSize accentColor "left"
-                , viewArrow theme config arrowSize accentColor "right"
+                [ viewArrow config arrowSize accentVar "left"
+                , viewArrow config arrowSize accentVar "right"
                 ]
             else
                 []
@@ -217,10 +215,12 @@ view theme activeIndex slides attrs =
         indicatorElements =
             if config.hasIndicators && slideCount > 1 then
                 [ Html.div
-                    [ Attr.style "display" "flex"
-                    , Attr.style "justify-content" "center"
-                    , Attr.style "gap" theme.spacing.xs
-                    , Attr.style "padding" theme.spacing.sm
+                    [ Css.css
+                        [ Css.display V.flex_
+                        , Css.justifyContent V.center
+                        , Css.property "gap" "var(--theme-spacing-xs)"
+                        , Css.property "padding" "var(--theme-spacing-sm)"
+                        ]
                     , Attr.attribute "role" "tablist"
                     , Attr.attribute "aria-label" "Slide indicators"
                     ]
@@ -229,22 +229,25 @@ view theme activeIndex slides attrs =
                             let
                                 isActive =
                                     idx == activeIndex
-
-                                dotColor =
-                                    if isActive then
-                                        accentColor
-                                    else
-                                        theme.colors.border
                             in
                             Html.button
-                                [ Attr.style "width" "8px"
-                                , Attr.style "height" "8px"
-                                , Attr.style "border-radius" theme.radii.full
-                                , Attr.style "background-color" dotColor
-                                , Attr.style "border" "none"
-                                , Attr.style "padding" "0"
-                                , Attr.style "cursor" "pointer"
-                                , Attr.style "transition" theme.transitions.fast
+                                [ Css.css
+                                    [ Css.property "width" "8px"
+                                    , Css.property "height" "8px"
+                                    , Css.borderRadius (V.varValue "theme-radius-full")
+                                    , Css.backgroundColor
+                                        (if isActive then V.varValue accentVar else V.varValue "theme-border")
+                                    , Css.property "border" "none"
+                                    , Css.property "padding" "0"
+                                    , Css.cursor V.pointer
+                                    , Css.property "transition" "var(--theme-transition-fast)"
+                                    , Css.hover
+                                        [ Css.opacity (V.num 0.8) ]
+                                    , Css.focusVisible
+                                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                                        , Css.property "outline-offset" "2px"
+                                        ]
+                                    ]
                                 , Attr.attribute "role" "tab"
                                 , Attr.attribute "aria-selected" (boolStr isActive)
                                 , Attr.attribute "aria-label" ("Slide " ++ String.fromInt (idx + 1))
@@ -259,23 +262,29 @@ view theme activeIndex slides attrs =
 
         slideElements =
             Html.div
-                [ Attr.style "display" "flex"
-                , Attr.style "overflow" "hidden"
-                , Attr.style "position" "relative"
-                , Attr.style "width" "100%"
+                [ Css.css
+                    [ Css.display V.flex_
+                    , Css.overflow V.hidden
+                    , Css.position V.relative
+                    , Css.width (V.pct 100)
+                    ]
                 ]
                 [ Html.div
-                    [ Attr.style "display" "flex"
-                    , Attr.style "transition" theme.transitions.normal
-                    , Attr.style "transform"
-                        ("translateX(-" ++ String.fromInt (activeIndex * 100) ++ "%)")
-                    , Attr.style "width" "100%"
+                    [ Css.css
+                        [ Css.display V.flex_
+                        , Css.property "transition" "var(--theme-transition-normal)"
+                        , Css.property "transform"
+                            ("translateX(-" ++ String.fromInt (activeIndex * 100) ++ "%)")
+                        , Css.width (V.pct 100)
+                        ]
                     ]
                     (List.indexedMap
                         (\idx slide ->
                             Html.div
-                                [ Attr.style "min-width" "100%"
-                                , Attr.style "flex-shrink" "0"
+                                [ Css.css
+                                    [ Css.property "min-width" "100%"
+                                    , Css.flexShrink (V.num 0)
+                                    ]
                                 , Attr.attribute "role" "tabpanel"
                                 , Attr.attribute "aria-label" ("Slide " ++ String.fromInt (idx + 1))
                                 ]
@@ -286,13 +295,15 @@ view theme activeIndex slides attrs =
                 ]
     in
     Html.div
-        ([ Attr.style "position" "relative"
-         , Attr.style "width" "100%"
-         , Attr.style "overflow" "hidden"
-         , Attr.style "border-radius" borderRadius
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "font-size" fontSize
-         , Attr.style "background-color" theme.colors.bgSubtle
+        ([ Css.css
+            [ Css.position V.relative
+            , Css.width (V.pct 100)
+            , Css.overflow V.hidden
+            , Styles.radiusForSize config.size
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Styles.fontForSize config.size
+            , Css.backgroundColor (V.varValue "theme-bg-subtle")
+            ]
          , Attr.attribute "role" "region"
          , Attr.attribute "aria-roledescription" "carousel"
          , Attr.attribute "aria-label" "Carousel"
@@ -302,14 +313,14 @@ view theme activeIndex slides attrs =
         ([ slideElements ] ++ arrowElements ++ indicatorElements)
 
 
-viewArrow : Theme -> Config msg -> String -> String -> String -> Html.Html msg
-viewArrow theme config arrowSize accentColor side =
+viewArrow : Config msg -> String -> String -> String -> Html.Html msg
+viewArrow config arrowSize accentVar side =
     let
-        positionAttr =
+        positionStyle =
             if side == "left" then
-                [ Attr.style "left" theme.spacing.sm ]
+                Css.property "left" "var(--theme-spacing-sm)"
             else
-                [ Attr.style "right" theme.spacing.sm ]
+                Css.property "right" "var(--theme-spacing-sm)"
 
         arrowChar =
             if side == "left" then
@@ -324,28 +335,37 @@ viewArrow theme config arrowSize accentColor side =
                 "Next slide"
     in
     Html.button
-        ([ Attr.style "position" "absolute"
-         , Attr.style "top" "50%"
-         , Attr.style "transform" "translateY(-50%)"
-         , Attr.style "width" arrowSize
-         , Attr.style "height" arrowSize
-         , Attr.style "border-radius" theme.radii.full
-         , Attr.style "background-color" theme.colors.bg
-         , Attr.style "color" accentColor
-         , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-         , Attr.style "cursor" "pointer"
-         , Attr.style "display" "flex"
-         , Attr.style "align-items" "center"
-         , Attr.style "justify-content" "center"
-         , Attr.style "font-size" "1.25em"
-         , Attr.style "line-height" "1"
-         , Attr.style "box-shadow" theme.shadows.sm
-         , Attr.style "transition" theme.transitions.fast
-         , Attr.style "z-index" "1"
-         , Attr.attribute "aria-label" label
-         ]
-            ++ positionAttr
-        )
+        [ Css.css
+            [ Css.position V.absolute
+            , Css.property "top" "50%"
+            , Css.property "transform" "translateY(-50%)"
+            , Css.property "width" arrowSize
+            , Css.property "height" arrowSize
+            , Css.borderRadius (V.varValue "theme-radius-full")
+            , Css.backgroundColor (V.varValue "theme-bg")
+            , Css.color (V.varValue accentVar)
+            , Css.property "border" "1px solid var(--theme-border)"
+            , Css.cursor V.pointer
+            , Css.display V.flex_
+            , Css.alignItems V.center
+            , Css.justifyContent V.center
+            , Css.property "font-size" "1.25em"
+            , Css.property "line-height" "1"
+            , Css.property "box-shadow" "var(--theme-shadow-sm)"
+            , Css.property "transition" "var(--theme-transition-fast)"
+            , Css.zIndex (V.int_ 1)
+            , positionStyle
+            , Css.hover
+                [ Css.backgroundColor (V.varValue "theme-bg-subtle") ]
+            , Css.active
+                [ Css.property "transform" "translateY(-50%) scale(0.95)" ]
+            , Css.focusVisible
+                [ Css.property "outline" "2px solid var(--theme-ring)"
+                , Css.property "outline-offset" "2px"
+                ]
+            ]
+        , Attr.attribute "aria-label" label
+        ]
         [ Html.text arrowChar ]
 
 
@@ -369,31 +389,6 @@ arrowSizeForRecipeSize size =
 
         Recipe.Xl ->
             "48px"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.neutral
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger
 
 
 boolStr : Bool -> String

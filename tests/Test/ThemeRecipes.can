@@ -1,0 +1,32 @@
+module Test.ThemeRecipes exposing (main)
+
+import Theme.Recipe as Recipe
+import Css
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme.Recipe CSS Recipes"
+        [ test "label recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length Recipe.label) 0
+        , test "link recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length Recipe.link) 0
+        , test "separator recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length Recipe.separator) 0
+        , test "visuallyHidden recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length Recipe.visuallyHidden) 0
+        , test "breadcrumb recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length Recipe.breadcrumb) 0
+        , test "toolbar recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length Recipe.toolbar) 0
+        , test "avatar recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length (Recipe.avatar "2rem")) 0
+        , test "meter recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length (Recipe.meter 0.5)) 0
+        , test "progress recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length (Recipe.progress (Just 0.75))) 0
+        , test "progress indeterminate recipe is non-empty" <| \_ ->
+            Expect.notEqual (List.length (Recipe.progress Nothing)) 0
+        ]

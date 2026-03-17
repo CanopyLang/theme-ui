@@ -5,11 +5,12 @@ module Theme.ScrollArea exposing
     )
 
 {-| Themed scroll area wrapping `Ui.ScrollArea` with visual styling
-from the design system.
+via CSS custom properties.
 
 Renders a scrollable viewport with a custom-styled scrollbar track,
 themed with colors, borders, and radii from the design system. This is
-a stateless component - no `toMsg` or `State` needed.
+a stateless component -- no `toMsg` or `State` needed. No Theme record
+is needed -- the component reads all styling from the CSS cascade.
 
 # View
 @docs view
@@ -18,10 +19,11 @@ a stateless component - no `toMsg` or `State` needed.
 @docs Attribute, content, orientation, scrollbarVisibility
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.ScrollArea as ScrollArea
 
 
@@ -73,9 +75,10 @@ scrollbarVisibility v =
 
 
 {-| Render a themed scroll area. Since `Ui.ScrollArea` is stateless,
-this component takes no `toMsg` or `State` arguments. -}
-view : Theme -> String -> List (Attribute msg) -> Html.Html msg
-view theme id attrs =
+this component takes no `toMsg` or `State` arguments. No Theme argument
+needed -- styling comes from the CSS cascade. -}
+view : String -> List (Attribute msg) -> Html.Html msg
+view id attrs =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -84,8 +87,8 @@ view theme id attrs =
             [ ScrollArea.simpleOrientation config.orientation
             , ScrollArea.simpleScrollbarVisibility config.scrollbarVisibility
             , ScrollArea.simpleContent config.content
-            , ScrollArea.simpleRenderViewport (themedViewport theme)
-            , ScrollArea.simpleRenderScrollbar (themedScrollbar theme)
+            , ScrollArea.simpleRenderViewport themedViewport
+            , ScrollArea.simpleRenderScrollbar themedScrollbar
             ]
     in
     ScrollArea.simple id simpleAttrs
@@ -94,27 +97,33 @@ view theme id attrs =
 -- STYLES
 
 
-themedViewport : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedViewport theme htmlAttrs children =
-    let
-        styles =
-            [ Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" theme.typography.md
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background-color" theme.colors.bg
-            ]
-    in
-    Html.div (htmlAttrs ++ styles) children
+themedViewport : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedViewport htmlAttrs children =
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.property "font-family" "var(--theme-font-family)"
+                    , Css.property "font-size" "var(--theme-font-md)"
+                    , Css.property "color" "var(--theme-fg)"
+                    , Css.property "background-color" "var(--theme-bg)"
+                    ]
+               ]
+        )
+        children
 
 
-themedScrollbar : Theme -> List (Html.Attribute msg) -> Html.Html msg
-themedScrollbar theme htmlAttrs =
-    let
-        styles =
-            [ Attr.style "width" "8px"
-            , Attr.style "background-color" theme.colors.bgMuted
-            , Attr.style "border-radius" theme.radii.full
-            , Attr.style "transition" theme.transitions.fast
-            ]
-    in
-    Html.div (htmlAttrs ++ styles) []
+themedScrollbar : List (Html.Attribute msg) -> Html.Html msg
+themedScrollbar htmlAttrs =
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.property "width" "8px"
+                    , Css.property "background-color" "var(--theme-bg-muted)"
+                    , Css.property "border-radius" "var(--theme-radius-full)"
+                    , Css.property "transition" "var(--theme-transition-fast)"
+                    , Css.hover
+                        [ Css.property "background-color" "var(--theme-border)" ]
+                    ]
+               ]
+        )
+        []

@@ -1,0 +1,402 @@
+module Theme.Styles exposing
+    ( colorSchemeVars
+    , visualStyles
+    , sizeStyles
+    , paddingForSize
+    , fontForSize
+    , radiusForSize
+    , focusRing
+    , interactiveBase
+    , inputBase
+    , disabledStyle
+    , schemeVar
+    , schemeFgVar
+    , schemeHoverVar
+    , schemeActiveVar
+    , schemeSubtleVar
+    )
+
+{-| Centralized style functions that map Recipe types to CSS using the
+phantom-typed `Css` and `Css.Value` APIs. Components import these
+instead of duplicating styling helpers locally.
+
+Functions return `Css.Style` values that reference CSS custom properties
+set by the theme provider through `Css.Value.varValue`. This gives
+compile-time guarantees that, for example, a color variable is only
+used in color-accepting properties.
+
+# Color Scheme Variables
+@docs colorSchemeVars, schemeVar, schemeFgVar, schemeHoverVar, schemeActiveVar, schemeSubtleVar
+
+# Visual Treatment
+@docs visualStyles
+
+# Size
+@docs sizeStyles, paddingForSize, fontForSize, radiusForSize
+
+# Interactive States
+@docs focusRing, interactiveBase, disabledStyle
+
+# Input Base
+@docs inputBase
+-}
+
+import Css
+import Css.Value as V
+import Theme.Recipe as Recipe
+
+
+-- COLOR SCHEME VARIABLES
+
+
+{-| Map a `ColorScheme` to the CSS variable name for the base color.
+
+    schemeVar Primary == "theme-primary"
+-}
+schemeVar : Recipe.ColorScheme -> String
+schemeVar scheme =
+    case scheme of
+        Recipe.Primary ->
+            "theme-primary"
+
+        Recipe.Secondary ->
+            "theme-secondary"
+
+        Recipe.Accent ->
+            "theme-accent"
+
+        Recipe.Neutral ->
+            "theme-neutral"
+
+        Recipe.Success ->
+            "theme-success"
+
+        Recipe.Warning ->
+            "theme-warning"
+
+        Recipe.Danger ->
+            "theme-danger"
+
+
+{-| Map a `ColorScheme` to the CSS variable name for the foreground color. -}
+schemeFgVar : Recipe.ColorScheme -> String
+schemeFgVar scheme =
+    case scheme of
+        Recipe.Primary ->
+            "theme-primary-fg"
+
+        Recipe.Secondary ->
+            "theme-secondary-fg"
+
+        Recipe.Accent ->
+            "theme-accent-fg"
+
+        Recipe.Neutral ->
+            "theme-neutral-fg"
+
+        Recipe.Success ->
+            "theme-success-fg"
+
+        Recipe.Warning ->
+            "theme-warning-fg"
+
+        Recipe.Danger ->
+            "theme-danger-fg"
+
+
+{-| Map a `ColorScheme` to the CSS variable name for the hover color. -}
+schemeHoverVar : Recipe.ColorScheme -> String
+schemeHoverVar scheme =
+    case scheme of
+        Recipe.Primary ->
+            "theme-primary-hover"
+
+        Recipe.Secondary ->
+            "theme-secondary-hover"
+
+        Recipe.Accent ->
+            "theme-accent-hover"
+
+        Recipe.Neutral ->
+            "theme-neutral-hover"
+
+        Recipe.Success ->
+            "theme-success-hover"
+
+        Recipe.Warning ->
+            "theme-warning-hover"
+
+        Recipe.Danger ->
+            "theme-danger-hover"
+
+
+{-| Map a `ColorScheme` to the CSS variable name for the active/pressed
+color. Every color scheme has a dedicated active token. -}
+schemeActiveVar : Recipe.ColorScheme -> String
+schemeActiveVar scheme =
+    case scheme of
+        Recipe.Primary ->
+            "theme-primary-active"
+
+        Recipe.Secondary ->
+            "theme-secondary-active"
+
+        Recipe.Accent ->
+            "theme-accent-active"
+
+        Recipe.Neutral ->
+            "theme-neutral-active"
+
+        Recipe.Success ->
+            "theme-success-active"
+
+        Recipe.Warning ->
+            "theme-warning-active"
+
+        Recipe.Danger ->
+            "theme-danger-active"
+
+
+{-| Map a `ColorScheme` to the CSS variable name for the subtle background. -}
+schemeSubtleVar : Recipe.ColorScheme -> String
+schemeSubtleVar scheme =
+    case scheme of
+        Recipe.Primary ->
+            "theme-primary-subtle"
+
+        Recipe.Secondary ->
+            "theme-secondary-subtle"
+
+        Recipe.Accent ->
+            "theme-accent-subtle"
+
+        Recipe.Neutral ->
+            "theme-neutral-subtle"
+
+        Recipe.Success ->
+            "theme-success-subtle"
+
+        Recipe.Warning ->
+            "theme-warning-subtle"
+
+        Recipe.Danger ->
+            "theme-danger-subtle"
+
+
+{-| Set CSS custom properties `--scheme-bg`, `--scheme-fg`, `--scheme-hover`,
+`--scheme-active`, and `--scheme-subtle` based on the given color scheme.
+Useful for components that want to set intermediate custom properties
+so child elements can reference scheme-relative vars. -}
+colorSchemeVars : Recipe.ColorScheme -> List Css.Style
+colorSchemeVars scheme =
+    [ Css.setVariable "scheme-bg" (V.var (schemeVar scheme))
+    , Css.setVariable "scheme-fg" (V.var (schemeFgVar scheme))
+    , Css.setVariable "scheme-hover" (V.var (schemeHoverVar scheme))
+    , Css.setVariable "scheme-active" (V.var (schemeActiveVar scheme))
+    , Css.setVariable "scheme-subtle" (V.var (schemeSubtleVar scheme))
+    ]
+
+
+-- VISUAL TREATMENT
+
+
+{-| Map a `Visual` to CSS styles for background, color, and border.
+Includes hover/active pseudo-classes for interactive states. Uses
+`Css.Value.varValue` to pass CSS variable references through the
+phantom-typed property functions. -}
+visualStyles : Recipe.ColorScheme -> Recipe.Visual -> List Css.Style
+visualStyles scheme visual =
+    case visual of
+        Recipe.Solid ->
+            [ Css.backgroundColor (V.varValue (schemeVar scheme))
+            , Css.color (V.varValue (schemeFgVar scheme))
+            , Css.property "border" "none"
+            , Css.hover
+                [ Css.backgroundColor (V.varValue (schemeHoverVar scheme)) ]
+            , Css.active
+                [ Css.backgroundColor (V.varValue (schemeActiveVar scheme)) ]
+            ]
+
+        Recipe.Outline ->
+            [ Css.backgroundColor V.transparent
+            , Css.color (V.varValue (schemeVar scheme))
+            , Css.border (V.px 1) V.solid (V.varValue (schemeVar scheme))
+            , Css.hover
+                [ Css.backgroundColor (V.varValue (schemeSubtleVar scheme)) ]
+            , Css.active
+                [ Css.backgroundColor (V.varValue (schemeSubtleVar scheme))
+                , Css.opacity (V.num 0.8)
+                ]
+            ]
+
+        Recipe.Ghost ->
+            [ Css.backgroundColor V.transparent
+            , Css.color (V.varValue (schemeVar scheme))
+            , Css.property "border" "none"
+            , Css.hover
+                [ Css.backgroundColor (V.varValue (schemeSubtleVar scheme)) ]
+            , Css.active
+                [ Css.backgroundColor (V.varValue (schemeSubtleVar scheme))
+                , Css.opacity (V.num 0.8)
+                ]
+            ]
+
+        Recipe.Subtle ->
+            [ Css.backgroundColor (V.varValue (schemeSubtleVar scheme))
+            , Css.color (V.varValue (schemeVar scheme))
+            , Css.property "border" "none"
+            , Css.hover
+                [ Css.opacity (V.num 0.8) ]
+            , Css.active
+                [ Css.opacity (V.num 0.7) ]
+            ]
+
+
+-- SIZE
+
+
+{-| Map a `Size` to padding, font-size, and border-radius styles. -}
+sizeStyles : Recipe.Size -> List Css.Style
+sizeStyles size =
+    paddingForSize size ++ [ fontForSize size, radiusForSize size ]
+
+
+{-| Map a `Size` to typed vertical and horizontal padding styles. -}
+paddingForSize : Recipe.Size -> List Css.Style
+paddingForSize size =
+    case size of
+        Recipe.Xs ->
+            [ Css.padding2 (V.rem 0.125) (V.rem 0.375) ]
+
+        Recipe.Sm ->
+            [ Css.padding2 (V.rem 0.25) (V.rem 0.625) ]
+
+        Recipe.Md ->
+            [ Css.padding2 (V.rem 0.5) (V.rem 1) ]
+
+        Recipe.Lg ->
+            [ Css.padding2 (V.rem 0.625) (V.rem 1.25) ]
+
+        Recipe.Xl ->
+            [ Css.padding2 (V.rem 0.75) (V.rem 1.5) ]
+
+
+{-| Map a `Size` to a typed font-size style referencing theme tokens. -}
+fontForSize : Recipe.Size -> Css.Style
+fontForSize size =
+    Css.fontSize (V.varValue (fontVarForSize size))
+
+
+{-| Map a `Size` to a typed border-radius style referencing theme tokens. -}
+radiusForSize : Recipe.Size -> Css.Style
+radiusForSize size =
+    Css.borderRadius (V.varValue (radiusVarForSize size))
+
+
+{-| Map a `Size` to the CSS variable name for font-size. -}
+fontVarForSize : Recipe.Size -> String
+fontVarForSize size =
+    case size of
+        Recipe.Xs ->
+            "theme-font-xs"
+
+        Recipe.Sm ->
+            "theme-font-sm"
+
+        Recipe.Md ->
+            "theme-font-md"
+
+        Recipe.Lg ->
+            "theme-font-lg"
+
+        Recipe.Xl ->
+            "theme-font-xl"
+
+
+{-| Map a `Size` to the CSS variable name for border-radius. -}
+radiusVarForSize : Recipe.Size -> String
+radiusVarForSize size =
+    case size of
+        Recipe.Xs ->
+            "theme-radius-sm"
+
+        Recipe.Sm ->
+            "theme-radius-sm"
+
+        Recipe.Md ->
+            "theme-radius-md"
+
+        Recipe.Lg ->
+            "theme-radius-lg"
+
+        Recipe.Xl ->
+            "theme-radius-xl"
+
+
+-- INTERACTIVE STATES
+
+
+{-| Universal `:focus-visible` outline using the theme ring color.
+Apply this to any interactive element for consistent keyboard navigation
+feedback. -}
+focusRing : List Css.Style
+focusRing =
+    [ Css.focusVisible
+        [ Css.outline (V.px 2) V.solid (V.varValue "theme-ring")
+        , Css.outlineOffset (V.px 2)
+        ]
+    ]
+
+
+{-| Base styles for interactive elements: pointer cursor, inline-flex
+layout, transition, and focus ring. -}
+interactiveBase : List Css.Style
+interactiveBase =
+    [ Css.display V.inlineFlex
+    , Css.alignItems V.center
+    , Css.justifyContent V.center
+    , Css.gap (V.em 0.5)
+    , Css.cursor V.pointer
+    , Css.property "font-family" "inherit"
+    , Css.fontWeight (V.varValue "theme-font-weight-medium")
+    , Css.lineHeight (V.varValue "theme-line-height-tight")
+    , Css.textDecoration V.none
+    , Css.whiteSpace V.nowrap
+    , Css.property "transition" "var(--theme-transition-normal)"
+    ]
+    ++ focusRing
+
+
+{-| Disabled pseudo-class styles: reduced opacity and not-allowed cursor. -}
+disabledStyle : List Css.Style
+disabledStyle =
+    [ Css.disabled
+        [ Css.opacity (V.num 0.5)
+        , Css.cursor V.notAllowed
+        , Css.pointerEvents V.none
+        ]
+    ]
+
+
+{-| Base styles for text input elements: background, border, font, and
+focus state. -}
+inputBase : Recipe.Size -> List Css.Style
+inputBase size =
+    [ Css.width (V.pct 100)
+    ]
+    ++ paddingForSize size
+    ++ [ fontForSize size
+    , Css.property "font-family" "inherit"
+    , Css.lineHeight (V.varValue "theme-line-height-normal")
+    , Css.color (V.varValue "theme-fg")
+    , Css.backgroundColor (V.varValue "theme-bg")
+    , Css.border (V.px 1) V.solid (V.varValue "theme-border")
+    , radiusForSize size
+    , Css.boxSizing V.borderBox
+    , Css.property "transition" "var(--theme-transition-fast)"
+    , Css.outlineNone
+    , Css.hover
+        [ Css.borderColor (V.varValue "theme-border-hover") ]
+    ]
+    ++ focusRing
+    ++ disabledStyle

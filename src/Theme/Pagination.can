@@ -7,10 +7,11 @@ module Theme.Pagination exposing
     )
 
 {-| Themed pagination control wrapping `Ui.Pagination` with visual
-styling from the design system.
+styling via CSS custom properties.
 
 Renders previous/next buttons and numbered page buttons with the active
-page highlighted using the selected color scheme.
+page highlighted using the selected color scheme. No Theme record is
+needed -- the component reads all styling from the CSS cascade.
 
 # View
 @docs view
@@ -21,10 +22,11 @@ page highlighted using the selected color scheme.
 @docs primary, secondary, accent, neutral, success, warning, danger
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Pagination as Pagination
 
 
@@ -112,9 +114,10 @@ danger = Attribute (\c -> { c | colorScheme = Recipe.Danger })
 -- VIEW
 
 
-{-| Render themed pagination. -}
-view : Theme -> String -> (Pagination.Msg -> msg) -> List (Attribute msg) -> Pagination.State -> Html.Html msg
-view theme id toMsg attrs state =
+{-| Render themed pagination. No Theme argument needed -- styling
+comes from the CSS cascade. -}
+view : String -> (Pagination.Msg -> msg) -> List (Attribute msg) -> Pagination.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -122,10 +125,10 @@ view theme id toMsg attrs state =
         simpleAttrs =
             [ Pagination.simpleOnMsg toMsg
             , Pagination.simpleTotalPages config.totalPages
-            , Pagination.simpleRenderContainer (themedContainer theme config)
-            , Pagination.simpleRenderPage (themedPage theme config)
-            , Pagination.simpleRenderPrevButton (themedPrevButton theme config)
-            , Pagination.simpleRenderNextButton (themedNextButton theme config)
+            , Pagination.simpleRenderContainer (themedContainer config)
+            , Pagination.simpleRenderPage (themedPage config)
+            , Pagination.simpleRenderPrevButton (themedPrevButton config)
+            , Pagination.simpleRenderNextButton (themedNextButton config)
             ]
     in
     Pagination.simple id simpleAttrs state
@@ -134,86 +137,107 @@ view theme id toMsg attrs state =
 -- STYLES
 
 
-themedContainer : Theme -> Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedContainer theme config htmlAttrs children =
+themedContainer : Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedContainer config htmlAttrs children =
     Html.div
         (htmlAttrs ++
-            [ Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "gap" theme.spacing.xs
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
+            [ Css.css
+                [ Css.property "display" "flex"
+                , Css.property "align-items" "center"
+                , Css.property "gap" "var(--theme-spacing-xs)"
+                , Css.property "font-family" "var(--theme-font-family)"
+                , Css.property "font-size" (Styles.fontForSize config.size)
+                ]
             ])
         children
 
 
-themedPage : Theme -> Config -> Int -> { isCurrent : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedPage theme config page status htmlAttrs =
+themedPage : Config -> Int -> { isCurrent : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedPage config page status htmlAttrs =
     let
-        accentColor = schemeColor theme config.colorScheme
-        accentFg = schemeFgColor theme config.colorScheme
-        bgColor = if status.isCurrent then accentColor else "transparent"
-        fgColor = if status.isCurrent then accentFg else theme.colors.fg
+        accentVar = Styles.schemeVar config.colorScheme
+        accentFgVar = Styles.schemeFgVar config.colorScheme
+        bgColor = if status.isCurrent then "var(--" ++ accentVar ++ ")" else "transparent"
+        fgColor = if status.isCurrent then "var(--" ++ accentFgVar ++ ")" else "var(--theme-fg)"
     in
     Html.button
         (htmlAttrs ++
-            [ Attr.style "min-width" (buttonSize config.size)
-            , Attr.style "height" (buttonSize config.size)
-            , Attr.style "display" "inline-flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "justify-content" "center"
-            , Attr.style "background-color" bgColor
-            , Attr.style "color" fgColor
-            , Attr.style "border" "none"
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "cursor" "pointer"
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" "inherit"
-            , Attr.style "font-weight" (if status.isCurrent then theme.typography.weightSemibold else theme.typography.weightNormal)
-            , Attr.style "transition" theme.transitions.fast
+            [ Css.css
+                [ Css.property "min-width" (buttonSize config.size)
+                , Css.property "height" (buttonSize config.size)
+                , Css.property "display" "inline-flex"
+                , Css.property "align-items" "center"
+                , Css.property "justify-content" "center"
+                , Css.property "background-color" bgColor
+                , Css.property "color" fgColor
+                , Css.property "border" "none"
+                , Css.property "border-radius" "var(--theme-radius-md)"
+                , Css.property "cursor" "pointer"
+                , Css.property "font-family" "inherit"
+                , Css.property "font-size" "inherit"
+                , Css.property "font-weight" (if status.isCurrent then "var(--theme-font-weight-semibold)" else "var(--theme-font-weight-normal)")
+                , Css.property "transition" "var(--theme-transition-fast)"
+                , Css.hover
+                    [ Css.property "background-color"
+                        (if status.isCurrent then
+                            "var(--" ++ Styles.schemeHoverVar config.colorScheme ++ ")"
+                         else
+                            "var(--theme-bg-subtle)"
+                        )
+                    ]
+                , Css.active
+                    [ Css.property "transform" "scale(0.95)" ]
+                , Css.focusVisible
+                    [ Css.property "outline" "2px solid var(--theme-ring)"
+                    , Css.property "outline-offset" "2px"
+                    ]
+                ]
             ])
         [ Html.text (String.fromInt page) ]
 
 
-themedPrevButton : Theme -> Config -> { disabled : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedPrevButton theme config status htmlAttrs =
-    themedNavButton theme config status htmlAttrs "\u{2190} Prev"
+themedPrevButton : Config -> { disabled : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedPrevButton config status htmlAttrs =
+    themedNavButton config status htmlAttrs "\u{2190} Prev"
 
 
-themedNextButton : Theme -> Config -> { disabled : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedNextButton theme config status htmlAttrs =
-    themedNavButton theme config status htmlAttrs "Next \u{2192}"
+themedNextButton : Config -> { disabled : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedNextButton config status htmlAttrs =
+    themedNavButton config status htmlAttrs "Next \u{2192}"
 
 
-themedNavButton : Theme -> Config -> { disabled : Bool } -> List (Html.Attribute msg) -> String -> Html.Html msg
-themedNavButton theme config status htmlAttrs label =
+themedNavButton : Config -> { disabled : Bool } -> List (Html.Attribute msg) -> String -> Html.Html msg
+themedNavButton config status htmlAttrs label =
     Html.button
         (htmlAttrs ++
-            [ Attr.style "padding" (paddingForSize config.size)
-            , Attr.style "background" "none"
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "color" (if status.disabled then theme.colors.fgMuted else theme.colors.fg)
-            , Attr.style "cursor" (if status.disabled then "not-allowed" else "pointer")
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" "inherit"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "opacity" (if status.disabled then "0.5" else "1")
+            [ Css.css
+                [ Css.property "padding" (Styles.paddingForSize config.size)
+                , Css.property "background" "none"
+                , Css.property "border" "1px solid var(--theme-border)"
+                , Css.property "border-radius" "var(--theme-radius-md)"
+                , Css.property "color" (if status.disabled then "var(--theme-fg-muted)" else "var(--theme-fg)")
+                , Css.property "cursor" (if status.disabled then "not-allowed" else "pointer")
+                , Css.property "font-family" "inherit"
+                , Css.property "font-size" "inherit"
+                , Css.property "transition" "var(--theme-transition-fast)"
+                , Css.property "opacity" (if status.disabled then "0.5" else "1")
+                , Css.hover
+                    (if status.disabled then
+                        []
+                     else
+                        [ Css.property "background-color" "var(--theme-bg-subtle)" ]
+                    )
+                , Css.focusVisible
+                    [ Css.property "outline" "2px solid var(--theme-ring)"
+                    , Css.property "outline-offset" "2px"
+                    ]
+                ]
             ])
         [ Html.text label ]
 
 
 -- HELPERS
 
-
-fontForSize : Theme -> Recipe.Size -> String
-fontForSize theme size =
-    case size of
-        Recipe.Xs -> theme.typography.xs
-        Recipe.Sm -> theme.typography.sm
-        Recipe.Md -> theme.typography.md
-        Recipe.Lg -> theme.typography.lg
-        Recipe.Xl -> theme.typography.xl
 
 buttonSize : Recipe.Size -> String
 buttonSize size =
@@ -223,34 +247,3 @@ buttonSize size =
         Recipe.Md -> "2rem"
         Recipe.Lg -> "2.5rem"
         Recipe.Xl -> "3rem"
-
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs -> "0.125rem 0.375rem"
-        Recipe.Sm -> "0.25rem 0.5rem"
-        Recipe.Md -> "0.375rem 0.75rem"
-        Recipe.Lg -> "0.5rem 1rem"
-        Recipe.Xl -> "0.625rem 1.25rem"
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primary
-        Recipe.Secondary -> theme.colors.secondary
-        Recipe.Accent -> theme.colors.accent
-        Recipe.Neutral -> theme.colors.neutral
-        Recipe.Success -> theme.colors.success
-        Recipe.Warning -> theme.colors.warning
-        Recipe.Danger -> theme.colors.danger
-
-schemeFgColor : Theme -> Recipe.ColorScheme -> String
-schemeFgColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primaryFg
-        Recipe.Secondary -> theme.colors.secondaryFg
-        Recipe.Accent -> theme.colors.accentFg
-        Recipe.Neutral -> theme.colors.neutralFg
-        Recipe.Success -> theme.colors.successFg
-        Recipe.Warning -> theme.colors.warningFg
-        Recipe.Danger -> theme.colors.dangerFg

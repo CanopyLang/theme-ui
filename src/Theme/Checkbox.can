@@ -17,6 +17,9 @@ State management is delegated to `Ui.Checkbox`. This module re-exports
 and `setCheckState` so that consumers only need to import
 `Theme.Checkbox`.
 
+No Theme record is needed -- the component reads all styling from CSS
+custom properties set by the theme provider.
+
 # View
 @docs Attribute, view
 
@@ -36,10 +39,12 @@ and `setCheckState` so that consumers only need to import
 @docs State, Msg, OutMsg, CheckState, init, update, checkState, setCheckState
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Checkbox
 
 
@@ -209,16 +214,16 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed checkbox. The first argument is the theme, the
-second is the component ID, the third is the label text, the fourth is
-the message wrapper, the fifth is a list of attributes, and the sixth
-is the component state.
+{-| Render a themed checkbox. The first argument is the component ID,
+the second is the label text, the third is the message wrapper, the
+fourth is a list of attributes, and the fifth is the component state.
+No Theme argument needed -- styling comes from the CSS cascade.
 
-    Theme.Checkbox.view theme "agree" "I agree to the terms"
+    Theme.Checkbox.view "agree" "I agree to the terms"
         CheckboxMsg [ Theme.Checkbox.primary ] model.agreeCheckbox
 -}
-view : Theme -> String -> String -> (Ui.Checkbox.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
-view theme id label toMsg attrs state =
+view : String -> String -> (Ui.Checkbox.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view id label toMsg attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -228,9 +233,6 @@ view theme id label toMsg attrs state =
 
         boxDimension =
             boxSize config.size
-
-        fontSize =
-            Recipe.sizeToFont config.size
 
         isCheckedOrMixed =
             case currentState of
@@ -253,6 +255,12 @@ view theme id label toMsg attrs state =
 
                 Ui.Checkbox.Unchecked ->
                     ""
+
+        schemeVarName =
+            Styles.schemeVar config.colorScheme
+
+        schemeFgVarName =
+            Styles.schemeFgVar config.colorScheme
     in
     Ui.Checkbox.simple id label
         [ Ui.Checkbox.simpleOnMsg toMsg
@@ -264,16 +272,18 @@ view theme id label toMsg attrs state =
             (\labelAttrs ->
                 Html.span
                     (labelAttrs
-                        ++ [ Attr.style "font-size" fontSize
-                           , Attr.style "font-family" "inherit"
-                           , Attr.style "color" theme.colors.fg
-                           , Attr.style "cursor"
-                                (if config.isDisabled then
-                                    "not-allowed"
-                                 else
-                                    "pointer"
-                                )
-                           , Attr.style "user-select" "none"
+                        ++ [ Css.css
+                                ([ Styles.fontForSize config.size
+                                 , Css.property "font-family" "inherit"
+                                 , Css.color (V.varValue "theme-fg")
+                                 , Css.cursor
+                                    (if config.isDisabled then
+                                        V.notAllowed
+                                     else
+                                        V.pointer
+                                    )
+                                 , Css.userSelect V.none
+                                 ])
                            ]
                     )
                     [ Html.text label ]
@@ -282,47 +292,46 @@ view theme id label toMsg attrs state =
             (\csState cbAttrs ->
                 Html.span
                     (cbAttrs
-                        ++ [ Attr.style "display" "inline-flex"
-                           , Attr.style "align-items" "center"
-                           , Attr.style "justify-content" "center"
-                           , Attr.style "width" boxDimension
-                           , Attr.style "height" boxDimension
-                           , Attr.style "border-radius" theme.radii.sm
-                           , Attr.style "border"
-                                (if isCheckedOrMixed then
-                                    "none"
-                                 else
-                                    theme.borders.normal ++ " solid " ++ theme.colors.border
+                        ++ [ Css.css
+                                ([ Css.display V.inlineFlex
+                                 , Css.alignItems V.center
+                                 , Css.justifyContent V.center
+                                 , Css.property "width" boxDimension
+                                 , Css.property "height" boxDimension
+                                 , Css.borderRadius (V.varValue "theme-radius-sm")
+                                 , Css.property "border"
+                                    (if isCheckedOrMixed then
+                                        "none"
+                                     else
+                                        "1px solid var(--theme-border)"
+                                    )
+                                 , Css.backgroundColor
+                                    (if isCheckedOrMixed then
+                                        V.varValue schemeVarName
+                                     else
+                                        V.varValue "theme-bg"
+                                    )
+                                 , Css.color
+                                    (if isCheckedOrMixed then
+                                        V.varValue schemeFgVarName
+                                     else
+                                        V.transparent
+                                    )
+                                 , Css.property "font-size" (checkFontSize config.size)
+                                 , Css.fontWeight (V.varValue "theme-font-weight-bold")
+                                 , Css.property "line-height" "1"
+                                 , Css.cursor
+                                    (if config.isDisabled then
+                                        V.notAllowed
+                                     else
+                                        V.pointer
+                                    )
+                                 , Css.property "transition" "var(--theme-transition-fast)"
+                                 , Css.flexShrink (V.num 0)
+                                 ]
+                                 ++ Styles.focusRing
+                                 ++ Styles.disabledStyle
                                 )
-                           , Attr.style "background-color"
-                                (if isCheckedOrMixed then
-                                    schemeColor theme config.colorScheme
-                                 else
-                                    theme.colors.bg
-                                )
-                           , Attr.style "color"
-                                (if isCheckedOrMixed then
-                                    schemeFgColor theme config.colorScheme
-                                 else
-                                    "transparent"
-                                )
-                           , Attr.style "font-size" (checkFontSize config.size)
-                           , Attr.style "font-weight" theme.typography.weightBold
-                           , Attr.style "line-height" "1"
-                           , Attr.style "cursor"
-                                (if config.isDisabled then
-                                    "not-allowed"
-                                 else
-                                    "pointer"
-                                )
-                           , Attr.style "opacity"
-                                (if config.isDisabled then
-                                    "0.5"
-                                 else
-                                    "1"
-                                )
-                           , Attr.style "transition" theme.transitions.fast
-                           , Attr.style "flex-shrink" "0"
                            ]
                         ++ config.htmlAttrs
                     )
@@ -371,53 +380,3 @@ checkFontSize size =
 
         Recipe.Xl ->
             "1rem"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.neutral
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger
-
-
-schemeFgColor : Theme -> Recipe.ColorScheme -> String
-schemeFgColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primaryFg
-
-        Recipe.Secondary ->
-            theme.colors.secondaryFg
-
-        Recipe.Accent ->
-            theme.colors.accentFg
-
-        Recipe.Neutral ->
-            theme.colors.neutralFg
-
-        Recipe.Success ->
-            theme.colors.successFg
-
-        Recipe.Warning ->
-            theme.colors.warningFg
-
-        Recipe.Danger ->
-            theme.colors.dangerFg

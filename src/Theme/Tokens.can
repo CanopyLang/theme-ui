@@ -4,6 +4,10 @@ module Theme.Tokens exposing
     , defaultColorScale, defaultSpacingScale, defaultRadiusScale
     , defaultFontScale, defaultShadowScale, defaultBorderScale
     , defaultTransitionScale
+    , defaultDarkColorScale, defaultDarkShadowScale
+    , oceanColorScale, oceanShadowScale
+    , forestColorScale, forestShadowScale
+    , roseColorScale, roseShadowScale
     )
 
 {-| Design token sub-types that define the visual language of a theme.
@@ -14,7 +18,8 @@ through CSS custom properties so that swapping a theme re-styles the
 entire application without touching component code.
 
 # Color
-@docs ColorScale, defaultColorScale
+@docs ColorScale, defaultColorScale, defaultDarkColorScale
+@docs oceanColorScale, forestColorScale, roseColorScale
 
 # Spacing
 @docs SpacingScale, defaultSpacingScale
@@ -26,7 +31,8 @@ entire application without touching component code.
 @docs FontScale, defaultFontScale
 
 # Shadows
-@docs ShadowScale, defaultShadowScale
+@docs ShadowScale, defaultShadowScale, defaultDarkShadowScale
+@docs oceanShadowScale, forestShadowScale, roseShadowScale
 
 # Borders
 @docs BorderScale, defaultBorderScale
@@ -40,12 +46,15 @@ entire application without touching component code.
 
 
 {-| Full color palette for a theme. Includes background, foreground,
-border tones plus semantic color pairs (primary, success, danger, etc.)
-where each pair has a base color and a contrasting foreground color. -}
+border tones plus semantic color pairs with base, foreground, hover,
+active, and subtle variants. The subtle variants use alpha transparency
+for tinted backgrounds without the fragile hex-append hack. -}
 type alias ColorScale =
     { bg : String
     , bgSubtle : String
     , bgMuted : String
+    , bgHover : String
+    , bgActive : String
     , fg : String
     , fgMuted : String
     , border : String
@@ -54,28 +63,51 @@ type alias ColorScale =
     , primary : String
     , primaryFg : String
     , primaryHover : String
+    , primaryActive : String
+    , primarySubtle : String
     , secondary : String
     , secondaryFg : String
+    , secondaryHover : String
+    , secondaryActive : String
+    , secondarySubtle : String
     , accent : String
     , accentFg : String
+    , accentHover : String
+    , accentActive : String
+    , accentSubtle : String
     , success : String
     , successFg : String
+    , successHover : String
+    , successActive : String
+    , successSubtle : String
     , warning : String
     , warningFg : String
+    , warningHover : String
+    , warningActive : String
+    , warningSubtle : String
     , danger : String
     , dangerFg : String
+    , dangerHover : String
+    , dangerActive : String
+    , dangerSubtle : String
     , neutral : String
     , neutralFg : String
+    , neutralHover : String
+    , neutralActive : String
+    , neutralSubtle : String
     }
 
 
 {-| A light-mode color scale with neutral grays, blue primary, and
-standard semantic colors. -}
+standard semantic colors. Subtle variants use rgba for proper alpha
+transparency. -}
 defaultColorScale : ColorScale
 defaultColorScale =
     { bg = "#ffffff"
     , bgSubtle = "#f9fafb"
     , bgMuted = "#f3f4f6"
+    , bgHover = "#f3f4f6"
+    , bgActive = "#e5e7eb"
     , fg = "#111827"
     , fgMuted = "#6b7280"
     , border = "#e5e7eb"
@@ -84,18 +116,247 @@ defaultColorScale =
     , primary = "#3b82f6"
     , primaryFg = "#ffffff"
     , primaryHover = "#2563eb"
+    , primaryActive = "#1d4ed8"
+    , primarySubtle = "rgba(59, 130, 246, 0.1)"
     , secondary = "#6366f1"
     , secondaryFg = "#ffffff"
+    , secondaryHover = "#4f46e5"
+    , secondaryActive = "#4338ca"
+    , secondarySubtle = "rgba(99, 102, 241, 0.1)"
     , accent = "#8b5cf6"
     , accentFg = "#ffffff"
+    , accentHover = "#7c3aed"
+    , accentActive = "#6d28d9"
+    , accentSubtle = "rgba(139, 92, 246, 0.1)"
     , success = "#22c55e"
     , successFg = "#ffffff"
+    , successHover = "#16a34a"
+    , successActive = "#15803d"
+    , successSubtle = "rgba(34, 197, 94, 0.1)"
     , warning = "#f59e0b"
     , warningFg = "#ffffff"
+    , warningHover = "#d97706"
+    , warningActive = "#b45309"
+    , warningSubtle = "rgba(245, 158, 11, 0.1)"
     , danger = "#ef4444"
     , dangerFg = "#ffffff"
+    , dangerHover = "#dc2626"
+    , dangerActive = "#b91c1c"
+    , dangerSubtle = "rgba(239, 68, 68, 0.1)"
     , neutral = "#6b7280"
     , neutralFg = "#ffffff"
+    , neutralHover = "#4b5563"
+    , neutralActive = "#374151"
+    , neutralSubtle = "rgba(107, 114, 128, 0.1)"
+    }
+
+
+{-| Dark color scale with inverted luminance. Backgrounds are dark grays,
+foregrounds are light, and accent colors are slightly adjusted for
+contrast on dark surfaces. -}
+defaultDarkColorScale : ColorScale
+defaultDarkColorScale =
+    { bg = "#0a0a0a"
+    , bgSubtle = "#171717"
+    , bgMuted = "#262626"
+    , bgHover = "#262626"
+    , bgActive = "#404040"
+    , fg = "#fafafa"
+    , fgMuted = "#a3a3a3"
+    , border = "#404040"
+    , borderHover = "#525252"
+    , ring = "rgba(96, 165, 250, 0.5)"
+    , primary = "#60a5fa"
+    , primaryFg = "#0a0a0a"
+    , primaryHover = "#93bbfd"
+    , primaryActive = "#bdd4fe"
+    , primarySubtle = "rgba(96, 165, 250, 0.15)"
+    , secondary = "#818cf8"
+    , secondaryFg = "#0a0a0a"
+    , secondaryHover = "#a5b4fc"
+    , secondaryActive = "#c7d2fe"
+    , secondarySubtle = "rgba(129, 140, 248, 0.15)"
+    , accent = "#a78bfa"
+    , accentFg = "#0a0a0a"
+    , accentHover = "#c4b5fd"
+    , accentActive = "#ddd6fe"
+    , accentSubtle = "rgba(167, 139, 250, 0.15)"
+    , success = "#4ade80"
+    , successFg = "#0a0a0a"
+    , successHover = "#86efac"
+    , successActive = "#bbf7d0"
+    , successSubtle = "rgba(74, 222, 128, 0.15)"
+    , warning = "#fbbf24"
+    , warningFg = "#0a0a0a"
+    , warningHover = "#fcd34d"
+    , warningActive = "#fde68a"
+    , warningSubtle = "rgba(251, 191, 36, 0.15)"
+    , danger = "#f87171"
+    , dangerFg = "#0a0a0a"
+    , dangerHover = "#fca5a5"
+    , dangerActive = "#fecaca"
+    , dangerSubtle = "rgba(248, 113, 113, 0.15)"
+    , neutral = "#a3a3a3"
+    , neutralFg = "#0a0a0a"
+    , neutralHover = "#d4d4d4"
+    , neutralActive = "#e5e5e5"
+    , neutralSubtle = "rgba(163, 163, 163, 0.15)"
+    }
+
+
+{-| Ocean theme color scale. Deep navy backgrounds with teal/cyan accent
+colors for a cool, aquatic feel. -}
+oceanColorScale : ColorScale
+oceanColorScale =
+    { bg = "#0c1929"
+    , bgSubtle = "#112240"
+    , bgMuted = "#1a3358"
+    , bgHover = "#1a3358"
+    , bgActive = "#234570"
+    , fg = "#e2e8f0"
+    , fgMuted = "#94a3b8"
+    , border = "#1e3a5f"
+    , borderHover = "#2d5a8e"
+    , ring = "rgba(34, 211, 238, 0.5)"
+    , primary = "#22d3ee"
+    , primaryFg = "#0c1929"
+    , primaryHover = "#67e8f9"
+    , primaryActive = "#a5f3fc"
+    , primarySubtle = "rgba(34, 211, 238, 0.15)"
+    , secondary = "#38bdf8"
+    , secondaryFg = "#0c1929"
+    , secondaryHover = "#7dd3fc"
+    , secondaryActive = "#bae6fd"
+    , secondarySubtle = "rgba(56, 189, 248, 0.15)"
+    , accent = "#818cf8"
+    , accentFg = "#0c1929"
+    , accentHover = "#a5b4fc"
+    , accentActive = "#c7d2fe"
+    , accentSubtle = "rgba(129, 140, 248, 0.15)"
+    , success = "#34d399"
+    , successFg = "#0c1929"
+    , successHover = "#6ee7b7"
+    , successActive = "#a7f3d0"
+    , successSubtle = "rgba(52, 211, 153, 0.15)"
+    , warning = "#fbbf24"
+    , warningFg = "#0c1929"
+    , warningHover = "#fcd34d"
+    , warningActive = "#fde68a"
+    , warningSubtle = "rgba(251, 191, 36, 0.15)"
+    , danger = "#fb7185"
+    , dangerFg = "#0c1929"
+    , dangerHover = "#fda4af"
+    , dangerActive = "#fecdd3"
+    , dangerSubtle = "rgba(251, 113, 133, 0.15)"
+    , neutral = "#94a3b8"
+    , neutralFg = "#0c1929"
+    , neutralHover = "#cbd5e1"
+    , neutralActive = "#e2e8f0"
+    , neutralSubtle = "rgba(148, 163, 184, 0.15)"
+    }
+
+
+{-| Forest theme color scale. Dark green and earth-tone backgrounds with
+emerald accent colors for an organic, natural aesthetic. -}
+forestColorScale : ColorScale
+forestColorScale =
+    { bg = "#0c1a0e"
+    , bgSubtle = "#14291a"
+    , bgMuted = "#1e3825"
+    , bgHover = "#1e3825"
+    , bgActive = "#2a4d33"
+    , fg = "#e8f0e8"
+    , fgMuted = "#9aad9c"
+    , border = "#2a4d33"
+    , borderHover = "#3a6b44"
+    , ring = "rgba(52, 211, 153, 0.5)"
+    , primary = "#34d399"
+    , primaryFg = "#0c1a0e"
+    , primaryHover = "#6ee7b7"
+    , primaryActive = "#a7f3d0"
+    , primarySubtle = "rgba(52, 211, 153, 0.15)"
+    , secondary = "#a3e635"
+    , secondaryFg = "#0c1a0e"
+    , secondaryHover = "#bef264"
+    , secondaryActive = "#d9f99d"
+    , secondarySubtle = "rgba(163, 230, 53, 0.15)"
+    , accent = "#fbbf24"
+    , accentFg = "#0c1a0e"
+    , accentHover = "#fcd34d"
+    , accentActive = "#fde68a"
+    , accentSubtle = "rgba(251, 191, 36, 0.15)"
+    , success = "#4ade80"
+    , successFg = "#0c1a0e"
+    , successHover = "#86efac"
+    , successActive = "#bbf7d0"
+    , successSubtle = "rgba(74, 222, 128, 0.15)"
+    , warning = "#fb923c"
+    , warningFg = "#0c1a0e"
+    , warningHover = "#fdba74"
+    , warningActive = "#fed7aa"
+    , warningSubtle = "rgba(251, 146, 60, 0.15)"
+    , danger = "#f87171"
+    , dangerFg = "#0c1a0e"
+    , dangerHover = "#fca5a5"
+    , dangerActive = "#fecaca"
+    , dangerSubtle = "rgba(248, 113, 113, 0.15)"
+    , neutral = "#9aad9c"
+    , neutralFg = "#0c1a0e"
+    , neutralHover = "#c5d4c6"
+    , neutralActive = "#dbe5dc"
+    , neutralSubtle = "rgba(154, 173, 156, 0.15)"
+    }
+
+
+{-| Rose theme color scale. Warm neutral backgrounds with pink/rose
+accent colors for a soft, approachable design. -}
+roseColorScale : ColorScale
+roseColorScale =
+    { bg = "#fef2f2"
+    , bgSubtle = "#fff1f2"
+    , bgMuted = "#ffe4e6"
+    , bgHover = "#ffe4e6"
+    , bgActive = "#fecdd3"
+    , fg = "#1c1917"
+    , fgMuted = "#78716c"
+    , border = "#fecdd3"
+    , borderHover = "#fda4af"
+    , ring = "rgba(244, 63, 94, 0.5)"
+    , primary = "#f43f5e"
+    , primaryFg = "#ffffff"
+    , primaryHover = "#e11d48"
+    , primaryActive = "#be123c"
+    , primarySubtle = "rgba(244, 63, 94, 0.1)"
+    , secondary = "#ec4899"
+    , secondaryFg = "#ffffff"
+    , secondaryHover = "#db2777"
+    , secondaryActive = "#be185d"
+    , secondarySubtle = "rgba(236, 72, 153, 0.1)"
+    , accent = "#f59e0b"
+    , accentFg = "#ffffff"
+    , accentHover = "#d97706"
+    , accentActive = "#b45309"
+    , accentSubtle = "rgba(245, 158, 11, 0.1)"
+    , success = "#22c55e"
+    , successFg = "#ffffff"
+    , successHover = "#16a34a"
+    , successActive = "#15803d"
+    , successSubtle = "rgba(34, 197, 94, 0.1)"
+    , warning = "#f59e0b"
+    , warningFg = "#ffffff"
+    , warningHover = "#d97706"
+    , warningActive = "#b45309"
+    , warningSubtle = "rgba(245, 158, 11, 0.1)"
+    , danger = "#ef4444"
+    , dangerFg = "#ffffff"
+    , dangerHover = "#dc2626"
+    , dangerActive = "#b91c1c"
+    , dangerSubtle = "rgba(239, 68, 68, 0.1)"
+    , neutral = "#78716c"
+    , neutralFg = "#ffffff"
+    , neutralHover = "#57534e"
+    , neutralActive = "#44403c"
+    , neutralSubtle = "rgba(120, 113, 108, 0.1)"
     }
 
 
@@ -220,6 +481,53 @@ type alias ShadowScale =
 {-| Default shadow scale with progressively deeper elevation. -}
 defaultShadowScale : ShadowScale
 defaultShadowScale =
+    { none = "none"
+    , sm = "0 1px 2px 0 rgba(0, 0, 0, 0.05)"
+    , md = "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1)"
+    , lg = "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1)"
+    , xl = "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)"
+    }
+
+
+{-| Dark theme shadow scale with higher opacity for visibility on dark
+backgrounds. -}
+defaultDarkShadowScale : ShadowScale
+defaultDarkShadowScale =
+    { none = "none"
+    , sm = "0 1px 2px 0 rgba(0, 0, 0, 0.3)"
+    , md = "0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3)"
+    , lg = "0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3)"
+    , xl = "0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4)"
+    }
+
+
+{-| Ocean theme shadow scale. Blue-tinted shadows for the deep navy
+background. -}
+oceanShadowScale : ShadowScale
+oceanShadowScale =
+    { none = "none"
+    , sm = "0 1px 2px 0 rgba(0, 10, 30, 0.3)"
+    , md = "0 4px 6px -1px rgba(0, 10, 30, 0.4), 0 2px 4px -2px rgba(0, 10, 30, 0.3)"
+    , lg = "0 10px 15px -3px rgba(0, 10, 30, 0.4), 0 4px 6px -4px rgba(0, 10, 30, 0.3)"
+    , xl = "0 20px 25px -5px rgba(0, 10, 30, 0.5), 0 8px 10px -6px rgba(0, 10, 30, 0.4)"
+    }
+
+
+{-| Forest theme shadow scale. Green-tinted shadows for the dark green
+background. -}
+forestShadowScale : ShadowScale
+forestShadowScale =
+    { none = "none"
+    , sm = "0 1px 2px 0 rgba(0, 15, 5, 0.3)"
+    , md = "0 4px 6px -1px rgba(0, 15, 5, 0.4), 0 2px 4px -2px rgba(0, 15, 5, 0.3)"
+    , lg = "0 10px 15px -3px rgba(0, 15, 5, 0.4), 0 4px 6px -4px rgba(0, 15, 5, 0.3)"
+    , xl = "0 20px 25px -5px rgba(0, 15, 5, 0.5), 0 8px 10px -6px rgba(0, 15, 5, 0.4)"
+    }
+
+
+{-| Rose theme shadow scale. Standard light-theme shadows. -}
+roseShadowScale : ShadowScale
+roseShadowScale =
     { none = "none"
     , sm = "0 1px 2px 0 rgba(0, 0, 0, 0.05)"
     , md = "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1)"

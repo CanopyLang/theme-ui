@@ -8,7 +8,9 @@ module Theme.Tabs exposing
     )
 
 {-| Themed tab navigation component. Renders a row of tab triggers with
-a content panel for the active tab, styled with theme tokens.
+a content panel for the active tab, styled with CSS custom properties.
+No Theme record is needed -- the component reads all styling from the
+CSS cascade.
 
 # View
 @docs Attribute, view
@@ -29,10 +31,12 @@ a content panel for the active tab, styled with theme tokens.
 @docs htmlAttributes
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- TAB
@@ -205,54 +209,46 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render themed tabs. Takes a theme, a list of tab definitions, and a
-list of attributes.
+{-| Render themed tabs. Takes a list of tab definitions and a list of
+attributes. No Theme argument needed -- styling comes from the CSS
+cascade.
 
-    Theme.Tabs.view theme
+    Theme.Tabs.view
         [ Tabs.tab "General" True generalContent
         , Tabs.tab "Advanced" False advancedContent
         ]
         [ Tabs.primary ]
 -}
-view : Theme -> List (Tab msg) -> List (Attribute msg) -> Html.Html msg
-view theme tabs attrs =
+view : List (Tab msg) -> List (Attribute msg) -> Html.Html msg
+view tabs attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        padding =
-            paddingForSize config.size
+        accentVar =
+            Styles.schemeVar config.colorScheme
 
-        fontSize =
-            Recipe.sizeToFont config.size
-
-        accentColor =
-            schemeColor theme config.colorScheme
-
-        accentFg =
-            schemeFgColor theme config.colorScheme
+        accentFgVar =
+            Styles.schemeFgVar config.colorScheme
 
         tabList =
             Html.div
-                [ Attr.style "display" "flex"
-                , Attr.style "gap" "0"
-                , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+                [ Css.css
+                    [ Css.display V.flex_
+                    , Css.property "gap" "0"
+                    , Css.property "border-bottom" "1px solid var(--theme-border)"
+                    ]
                 , Attr.attribute "role" "tablist"
                 ]
                 (List.indexedMap
                     (\idx t ->
-                        let
-                            tabStyles =
-                                tabTriggerStyles theme config t.isActive accentColor accentFg padding fontSize
-                        in
                         Html.button
-                            (tabStyles
-                                ++ [ Attr.attribute "role" "tab"
-                                   , Attr.attribute "aria-selected" (boolStr t.isActive)
-                                   , Attr.attribute "aria-controls" ("tabpanel-" ++ String.fromInt idx)
-                                   , Attr.tabindex (if t.isActive then 0 else -1)
-                                   ]
-                            )
+                            ([ Css.css (tabTriggerStyles config t.isActive accentVar accentFgVar)
+                             , Attr.attribute "role" "tab"
+                             , Attr.attribute "aria-selected" (boolStr t.isActive)
+                             , Attr.attribute "aria-controls" ("tabpanel-" ++ String.fromInt idx)
+                             , Attr.tabindex (if t.isActive then 0 else -1)
+                             ])
                             [ Html.text t.label ]
                     )
                     tabs
@@ -262,10 +258,13 @@ view theme tabs attrs =
             case List.filter .isActive tabs of
                 activeTab :: _ ->
                     Html.div
-                        [ Attr.style "padding" padding
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-family" theme.typography.family
-                        , Attr.style "color" theme.colors.fg
+                        [ Css.css
+                            (Styles.paddingForSize config.size
+                                ++ [ Styles.fontForSize config.size
+                                   , Css.property "font-family" "var(--theme-font-family)"
+                                   , Css.color (V.varValue "theme-fg")
+                                   ]
+                            )
                         , Attr.attribute "role" "tabpanel"
                         ]
                         [ activeTab.content ]
@@ -274,121 +273,108 @@ view theme tabs attrs =
                     Html.text ""
     in
     Html.div
-        ([ Attr.style "font-family" theme.typography.family
-         ]
+        ([ Css.css [ Css.property "font-family" "var(--theme-font-family)" ] ]
             ++ config.htmlAttrs
         )
         [ tabList, activePanel ]
 
 
-tabTriggerStyles : Theme -> Config msg -> Bool -> String -> String -> String -> String -> List (Html.Attribute msg)
-tabTriggerStyles theme config isActive accentColor accentFg padding fontSize =
+tabTriggerStyles : Config msg -> Bool -> String -> String -> List Css.Style
+tabTriggerStyles config isActive accentVar accentFgVar =
     let
         baseStyles =
-            [ Attr.style "padding" padding
-            , Attr.style "font-size" fontSize
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-weight" theme.typography.weightMedium
-            , Attr.style "line-height" theme.typography.lineHeightTight
-            , Attr.style "cursor" "pointer"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "white-space" "nowrap"
-            , Attr.style "position" "relative"
-            , Attr.style "margin-bottom" ("-" ++ theme.borders.thin)
-            ]
-
-        borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.paddingForSize config.size
+                ++ [ Styles.fontForSize config.size
+                   , Css.property "font-family" "inherit"
+                   , Css.fontWeight (V.varValue "theme-font-weight-medium")
+                   , Css.lineHeight (V.varValue "theme-line-height-tight")
+                   , Css.cursor V.pointer
+                   , Css.property "transition" "var(--theme-transition-fast)"
+                   , Css.whiteSpace V.nowrap
+                   , Css.position V.relative
+                   , Css.property "margin-bottom" "-1px"
+                   , Css.focusVisible
+                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                        , Css.property "outline-offset" "2px"
+                        ]
+                   , Css.hover
+                        [ Css.color (V.varValue accentVar) ]
+                   ]
     in
     case config.visual of
         Recipe.Ghost ->
             baseStyles
-                ++ [ Attr.style "background" "none"
-                   , Attr.style "border" "none"
-                   , Attr.style "border-bottom"
+                ++ [ Css.property "background" "none"
+                   , Css.property "border" "none"
+                   , Css.property "border-bottom"
                         (if isActive then
-                            theme.borders.normal ++ " solid " ++ accentColor
+                            "2px solid var(--" ++ accentVar ++ ")"
                          else
-                            theme.borders.normal ++ " solid transparent"
+                            "2px solid transparent"
                         )
-                   , Attr.style "color"
-                        (if isActive then accentColor else theme.colors.fgMuted)
+                   , Css.color
+                        (if isActive then V.varValue accentVar else V.varValue "theme-fg-muted")
                    ]
 
         Recipe.Solid ->
             baseStyles
-                ++ [ Attr.style "border" "none"
-                   , Attr.style "border-radius" (borderRadius ++ " " ++ borderRadius ++ " 0 0")
-                   , Attr.style "background-color"
-                        (if isActive then accentColor else "transparent")
-                   , Attr.style "color"
-                        (if isActive then accentFg else theme.colors.fgMuted)
+                ++ [ Css.property "border" "none"
+                   , Css.property "border-radius" (V.value (V.varValue (radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (radiusVarForSize config.size)) ++ " 0 0")
+                   , Css.backgroundColor
+                        (if isActive then V.varValue accentVar else V.transparent)
+                   , Css.color
+                        (if isActive then V.varValue accentFgVar else V.varValue "theme-fg-muted")
                    ]
 
         Recipe.Outline ->
             baseStyles
-                ++ [ Attr.style "background" "none"
-                   , Attr.style "border"
-                        (theme.borders.thin ++ " solid "
-                            ++ (if isActive then accentColor else "transparent")
+                ++ [ Css.property "background" "none"
+                   , Css.property "border"
+                        ("1px solid "
+                            ++ (if isActive then "var(--" ++ accentVar ++ ")" else "transparent")
                         )
-                   , Attr.style "border-bottom"
+                   , Css.property "border-bottom"
                         (if isActive then
-                            theme.borders.thin ++ " solid " ++ theme.colors.bg
+                            "1px solid var(--theme-bg)"
                          else
                             "none"
                         )
-                   , Attr.style "border-radius" (borderRadius ++ " " ++ borderRadius ++ " 0 0")
-                   , Attr.style "color"
-                        (if isActive then accentColor else theme.colors.fgMuted)
+                   , Css.property "border-radius" (V.value (V.varValue (radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (radiusVarForSize config.size)) ++ " 0 0")
+                   , Css.color
+                        (if isActive then V.varValue accentVar else V.varValue "theme-fg-muted")
                    ]
 
         Recipe.Subtle ->
             baseStyles
-                ++ [ Attr.style "border" "none"
-                   , Attr.style "border-radius" (borderRadius ++ " " ++ borderRadius ++ " 0 0")
-                   , Attr.style "background-color"
-                        (if isActive then accentColor ++ "1a" else "transparent")
-                   , Attr.style "color"
-                        (if isActive then accentColor else theme.colors.fgMuted)
+                ++ [ Css.property "border" "none"
+                   , Css.property "border-radius" (V.value (V.varValue (radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (radiusVarForSize config.size)) ++ " 0 0")
+                   , Css.backgroundColor
+                        (if isActive then V.varValue (Styles.schemeSubtleVar config.colorScheme) else V.transparent)
+                   , Css.color
+                        (if isActive then V.varValue accentVar else V.varValue "theme-fg-muted")
                    ]
 
 
 -- INTERNAL HELPERS
 
 
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
+radiusVarForSize : Recipe.Size -> String
+radiusVarForSize size =
     case size of
-        Recipe.Xs -> "0.25rem 0.5rem"
-        Recipe.Sm -> "0.375rem 0.75rem"
-        Recipe.Md -> "0.5rem 1rem"
-        Recipe.Lg -> "0.625rem 1.25rem"
-        Recipe.Xl -> "0.75rem 1.5rem"
+        Recipe.Xs ->
+            "theme-radius-sm"
 
+        Recipe.Sm ->
+            "theme-radius-sm"
 
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primary
-        Recipe.Secondary -> theme.colors.secondary
-        Recipe.Accent -> theme.colors.accent
-        Recipe.Neutral -> theme.colors.neutral
-        Recipe.Success -> theme.colors.success
-        Recipe.Warning -> theme.colors.warning
-        Recipe.Danger -> theme.colors.danger
+        Recipe.Md ->
+            "theme-radius-md"
 
+        Recipe.Lg ->
+            "theme-radius-lg"
 
-schemeFgColor : Theme -> Recipe.ColorScheme -> String
-schemeFgColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primaryFg
-        Recipe.Secondary -> theme.colors.secondaryFg
-        Recipe.Accent -> theme.colors.accentFg
-        Recipe.Neutral -> theme.colors.neutralFg
-        Recipe.Success -> theme.colors.successFg
-        Recipe.Warning -> theme.colors.warningFg
-        Recipe.Danger -> theme.colors.dangerFg
+        Recipe.Xl ->
+            "theme-radius-xl"
 
 
 boolStr : Bool -> String

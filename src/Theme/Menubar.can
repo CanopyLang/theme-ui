@@ -6,7 +6,8 @@ module Theme.Menubar exposing
     )
 
 {-| Themed horizontal menu bar wrapping `Ui.Menubar` with visual
-styling from the design system.
+styling from the design system. Styling is driven entirely by CSS custom
+properties — no Theme record needed.
 
 Renders a row of top-level menu triggers with dropdown submenus, themed
 with the current design tokens.
@@ -18,10 +19,11 @@ with the current design tokens.
 @docs Attribute, menu, xs, sm, md, lg, xl
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Menubar as Menubar
 
 
@@ -89,8 +91,8 @@ xl =
 
 
 {-| Render a themed menubar. -}
-view : Theme -> String -> (Menubar.Msg -> msg) -> List (Attribute msg) -> Menubar.State -> Html.Html msg
-view theme id toMsg attrs state =
+view : String -> (Menubar.Msg -> msg) -> List (Attribute msg) -> Menubar.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -98,10 +100,10 @@ view theme id toMsg attrs state =
         simpleAttrs =
             List.map (\(Menubar.MenubarItem rec) -> Menubar.simpleMenu rec.id rec.label rec.items) config.items
                 ++ [ Menubar.simpleOnMsg toMsg
-                   , Menubar.simpleRenderMenubar (themedMenubar theme config)
-                   , Menubar.simpleRenderMenuTrigger (themedMenuTrigger theme config)
-                   , Menubar.simpleRenderMenu (themedMenu theme config)
-                   , Menubar.simpleRenderMenuItem (themedMenuItem theme config)
+                   , Menubar.simpleRenderMenubar (themedMenubar config)
+                   , Menubar.simpleRenderMenuTrigger (themedMenuTrigger config)
+                   , Menubar.simpleRenderMenu (themedMenu config)
+                   , Menubar.simpleRenderMenuItem (themedMenuItem config)
                    ]
     in
     Menubar.simple id simpleAttrs state
@@ -110,124 +112,99 @@ view theme id toMsg attrs state =
 -- STYLES
 
 
-themedMenubar : Theme -> Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedMenubar theme config htmlAttrs children =
+themedMenubar : Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedMenubar config htmlAttrs children =
     let
         styles =
-            [ Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
-            , Attr.style "background-color" theme.colors.bg
-            , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
+            [ Css.property "display" "flex"
+            , Css.property "align-items" "center"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "font-size" (Styles.fontForSize config.size)
+            , Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border-bottom" "1px solid var(--theme-border)"
             ]
     in
-    Html.div (htmlAttrs ++ styles) children
+    Html.div (htmlAttrs ++ [ Css.css styles ]) children
 
 
-themedMenuTrigger : Theme -> Config -> Menubar.MenubarItem -> { isOpen : Bool, isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedMenuTrigger theme config (Menubar.MenubarItem rec) status htmlAttrs =
+themedMenuTrigger : Config -> Menubar.MenubarItem -> { isOpen : Bool, isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedMenuTrigger config (Menubar.MenubarItem rec) status htmlAttrs =
     let
         bgColor =
             if status.isOpen then
-                theme.colors.bgMuted
+                "var(--theme-bg-muted)"
             else
                 "transparent"
 
-        focusRing =
-            if status.isFocused then
-                [ Attr.style "box-shadow" ("0 0 0 2px " ++ theme.colors.ring) ]
-            else
-                []
-
         styles =
-            [ Attr.style "padding" (paddingForSize config.size)
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" "inherit"
-            , Attr.style "font-weight" theme.typography.weightMedium
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background-color" bgColor
-            , Attr.style "border" "none"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "white-space" "nowrap"
-            , Attr.style "outline" "none"
+            [ Css.property "padding" (Styles.paddingForSize config.size)
+            , Css.property "font-family" "inherit"
+            , Css.property "font-size" "inherit"
+            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+            , Css.property "color" "var(--theme-fg)"
+            , Css.property "background-color" bgColor
+            , Css.property "border" "none"
+            , Css.property "cursor" "pointer"
+            , Css.property "transition" "var(--theme-transition-fast)"
+            , Css.property "white-space" "nowrap"
+            , Css.property "outline" "none"
+            , Css.hover
+                [ Css.property "background-color" "var(--theme-bg-muted)" ]
+            , Css.focusVisible
+                [ Css.property "box-shadow" "0 0 0 2px var(--theme-ring)" ]
             ]
     in
-    Html.button (htmlAttrs ++ styles ++ focusRing) [ Html.text rec.label ]
+    Html.button (htmlAttrs ++ [ Css.css styles ]) [ Html.text rec.label ]
 
 
-themedMenu : Theme -> Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedMenu theme config htmlAttrs children =
+themedMenu : Config -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedMenu config htmlAttrs children =
     let
         styles =
-            [ Attr.style "position" "absolute"
-            , Attr.style "top" "100%"
-            , Attr.style "left" "0"
-            , Attr.style "min-width" "10rem"
-            , Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "box-shadow" theme.shadows.md
-            , Attr.style "padding" theme.spacing.xs
-            , Attr.style "z-index" "50"
+            [ Css.property "position" "absolute"
+            , Css.property "top" "100%"
+            , Css.property "left" "0"
+            , Css.property "min-width" "10rem"
+            , Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border" "1px solid var(--theme-border)"
+            , Css.property "border-radius" "var(--theme-radius-md)"
+            , Css.property "box-shadow" "var(--theme-shadow-md)"
+            , Css.property "padding" "var(--theme-spacing-xs)"
+            , Css.property "z-index" "50"
             ]
     in
-    Html.div (htmlAttrs ++ styles) children
+    Html.div (htmlAttrs ++ [ Css.css styles ]) children
 
 
-themedMenuItem : Theme -> Config -> Menubar.SubItem -> { isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedMenuItem theme config sub status htmlAttrs =
+themedMenuItem : Config -> Menubar.SubItem -> { isActive : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedMenuItem config sub status htmlAttrs =
     let
         bgColor =
             if status.isActive then
-                theme.colors.bgSubtle
+                "var(--theme-bg-subtle)"
             else
                 "transparent"
 
         styles =
-            [ Attr.style "display" "block"
-            , Attr.style "width" "100%"
-            , Attr.style "padding" (paddingForSize config.size)
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" "inherit"
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background-color" bgColor
-            , Attr.style "border" "none"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "text-align" "left"
-            , Attr.style "border-radius" theme.radii.sm
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "white-space" "nowrap"
+            [ Css.property "display" "block"
+            , Css.property "width" "100%"
+            , Css.property "padding" (Styles.paddingForSize config.size)
+            , Css.property "font-family" "inherit"
+            , Css.property "font-size" "inherit"
+            , Css.property "color" "var(--theme-fg)"
+            , Css.property "background-color" bgColor
+            , Css.property "border" "none"
+            , Css.property "cursor" "pointer"
+            , Css.property "text-align" "left"
+            , Css.property "border-radius" "var(--theme-radius-sm)"
+            , Css.property "transition" "var(--theme-transition-fast)"
+            , Css.property "white-space" "nowrap"
             ]
 
         disabledStyles =
             if sub.disabled then
-                [ Attr.style "opacity" "0.5", Attr.style "cursor" "not-allowed" ]
+                [ Css.property "opacity" "0.5", Css.property "cursor" "not-allowed" ]
             else
                 []
     in
-    Html.div (htmlAttrs ++ styles ++ disabledStyles) [ Html.text sub.label ]
-
-
--- HELPERS
-
-
-fontForSize : Theme -> Recipe.Size -> String
-fontForSize theme size =
-    case size of
-        Recipe.Xs -> theme.typography.xs
-        Recipe.Sm -> theme.typography.sm
-        Recipe.Md -> theme.typography.md
-        Recipe.Lg -> theme.typography.lg
-        Recipe.Xl -> theme.typography.xl
-
-
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs -> "0.125rem 0.375rem"
-        Recipe.Sm -> "0.25rem 0.625rem"
-        Recipe.Md -> "0.5rem 1rem"
-        Recipe.Lg -> "0.625rem 1.25rem"
-        Recipe.Xl -> "0.75rem 1.5rem"
+    Html.div (htmlAttrs ++ [ Css.css (styles ++ disabledStyles) ]) [ Html.text sub.label ]

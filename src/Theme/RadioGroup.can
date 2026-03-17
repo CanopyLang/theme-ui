@@ -7,7 +7,8 @@ module Theme.RadioGroup exposing
     )
 
 {-| Themed radio group wrapping `Ui.RadioGroup` with visual styling
-from the design system.
+from the design system. No Theme record is needed -- the component
+reads all styling from CSS custom properties set by the theme provider.
 
 Renders a labeled group of mutually exclusive radio options with themed
 colors, custom radio circles, and keyboard navigation.
@@ -21,10 +22,12 @@ colors, custom radio circles, and keyboard navigation.
 @docs primary, secondary, accent, neutral, success, warning, danger
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.RadioGroup as RadioGroup
 
 
@@ -151,11 +154,11 @@ danger =
 -- VIEW
 
 
-{-| Render a themed radio group. Takes a theme, unique id, accessible
-label, message wrapper, configuration attributes, and component
-state. -}
-view : Theme -> String -> String -> (RadioGroup.Msg -> msg) -> List (Attribute value msg) -> RadioGroup.State -> Html.Html msg
-view theme id label toMsg attrs state =
+{-| Render a themed radio group. Takes a unique id, accessible label,
+message wrapper, configuration attributes, and component state.
+No Theme argument needed -- styling comes from the CSS cascade. -}
+view : String -> String -> (RadioGroup.Msg -> msg) -> List (Attribute value msg) -> RadioGroup.State -> Html.Html msg
+view id label toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -164,9 +167,9 @@ view theme id label toMsg attrs state =
             List.map (\opt -> RadioGroup.simpleOption opt.value opt.label) config.options
                 ++ [ RadioGroup.simpleOnMsg toMsg
                    , RadioGroup.simpleOrientation config.orientation
-                   , RadioGroup.simpleRenderGroup (themedGroup theme config)
-                   , RadioGroup.simpleRenderOption (themedOption theme config)
-                   , RadioGroup.simpleRenderLabel (themedLabel theme config)
+                   , RadioGroup.simpleRenderGroup (themedGroup config)
+                   , RadioGroup.simpleRenderOption (themedOption config)
+                   , RadioGroup.simpleRenderLabel (themedLabel config)
                    ]
                 ++ disabledAttr config
     in
@@ -184,118 +187,119 @@ disabledAttr config =
 -- STYLES
 
 
-themedGroup : Theme -> Config value -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedGroup theme config htmlAttrs children =
+themedGroup : Config value -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedGroup config htmlAttrs children =
     let
         direction =
             case config.orientation of
-                RadioGroup.Horizontal -> "row"
-                RadioGroup.Vertical -> "column"
-
-        styles =
-            [ Attr.style "display" "flex"
-            , Attr.style "flex-direction" direction
-            , Attr.style "gap" theme.spacing.md
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" (fontForSize theme config.size)
-            ]
+                RadioGroup.Horizontal -> V.row
+                RadioGroup.Vertical -> V.column
     in
-    Html.div (htmlAttrs ++ styles) children
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.display V.flex_
+                    , Css.flexDirection direction
+                    , Css.property "gap" "var(--theme-spacing-md)"
+                    , Css.property "font-family" "inherit"
+                    , Styles.fontForSize config.size
+                    ]
+               ]
+        )
+        children
 
 
-themedOption : Theme -> Config value -> RadioGroup.Option value -> { isSelected : Bool, isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
-themedOption theme config opt status htmlAttrs =
+themedOption : Config value -> RadioGroup.Option value -> { isSelected : Bool, isFocused : Bool } -> List (Html.Attribute msg) -> Html.Html msg
+themedOption config opt status htmlAttrs =
     let
-        accentColor =
-            schemeColor theme config.colorScheme
+        schemeVarName =
+            Styles.schemeVar config.colorScheme
 
-        radioSize =
+        radioSz =
             radioSizeStr config.size
 
-        dotSize =
+        dotSz =
             dotSizeStr config.size
 
         borderColor =
             if status.isSelected then
-                accentColor
+                "var(--" ++ schemeVarName ++ ")"
             else
-                theme.colors.border
+                "var(--theme-border)"
 
         innerDot =
             if status.isSelected then
                 [ Html.div
-                    [ Attr.style "width" dotSize
-                    , Attr.style "height" dotSize
-                    , Attr.style "border-radius" theme.radii.full
-                    , Attr.style "background-color" accentColor
+                    [ Css.css
+                        [ Css.property "width" dotSz
+                        , Css.property "height" dotSz
+                        , Css.borderRadius (V.varValue "theme-radius-full")
+                        , Css.backgroundColor (V.varValue schemeVarName)
+                        ]
                     ]
                     []
                 ]
             else
                 []
 
-        focusRing =
+        focusRingStyles =
             if status.isFocused then
-                [ Attr.style "box-shadow" ("0 0 0 2px " ++ theme.colors.ring) ]
+                [ Css.property "box-shadow" "0 0 0 2px var(--theme-ring)" ]
             else
                 []
 
-        styles =
-            [ Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "gap" theme.spacing.sm
-            , Attr.style "cursor" (if config.disabled then "not-allowed" else "pointer")
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "outline" "none"
-            ]
-
         disabledStyles =
             if opt.disabled then
-                [ Attr.style "opacity" "0.5" ]
+                [ Css.opacity (V.num 0.5) ]
             else
                 []
 
         radioCircle =
             Html.div
-                ([ Attr.style "width" radioSize
-                 , Attr.style "height" radioSize
-                 , Attr.style "border-radius" theme.radii.full
-                 , Attr.style "border" (theme.borders.normal ++ " solid " ++ borderColor)
-                 , Attr.style "display" "flex"
-                 , Attr.style "align-items" "center"
-                 , Attr.style "justify-content" "center"
-                 , Attr.style "flex-shrink" "0"
-                 , Attr.style "transition" theme.transitions.fast
-                 ] ++ focusRing)
+                [ Css.css
+                    ([ Css.property "width" radioSz
+                     , Css.property "height" radioSz
+                     , Css.borderRadius (V.varValue "theme-radius-full")
+                     , Css.property "border" ("2px solid " ++ borderColor)
+                     , Css.display V.flex_
+                     , Css.alignItems V.center
+                     , Css.justifyContent V.center
+                     , Css.flexShrink (V.num 0)
+                     , Css.property "transition" "var(--theme-transition-fast)"
+                     ] ++ focusRingStyles)
+                ]
                 innerDot
     in
-    Html.div (htmlAttrs ++ styles ++ disabledStyles)
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    ([ Css.display V.flex_
+                     , Css.alignItems V.center
+                     , Css.property "gap" "var(--theme-spacing-sm)"
+                     , Css.cursor (if config.disabled then V.notAllowed else V.pointer)
+                     , Css.color (V.varValue "theme-fg")
+                     , Css.outlineNone
+                     ] ++ disabledStyles)
+               ]
+        )
         [ radioCircle
         , Html.text opt.label
         ]
 
 
-themedLabel : Theme -> Config value -> String -> Html.Html msg
-themedLabel theme config lbl =
+themedLabel : Config value -> String -> Html.Html msg
+themedLabel config lbl =
     Html.span
-        [ Attr.style "font-weight" theme.typography.weightMedium
-        , Attr.style "color" theme.colors.fg
-        , Attr.style "margin-bottom" theme.spacing.xs
+        [ Css.css
+            [ Css.fontWeight (V.varValue "theme-font-weight-medium")
+            , Css.color (V.varValue "theme-fg")
+            , Css.marginBottom (V.varValue "theme-spacing-xs")
+            ]
         ]
         [ Html.text lbl ]
 
 
 -- HELPERS
-
-
-fontForSize : Theme -> Recipe.Size -> String
-fontForSize theme size =
-    case size of
-        Recipe.Xs -> theme.typography.xs
-        Recipe.Sm -> theme.typography.sm
-        Recipe.Md -> theme.typography.md
-        Recipe.Lg -> theme.typography.lg
-        Recipe.Xl -> theme.typography.xl
 
 
 radioSizeStr : Recipe.Size -> String
@@ -316,15 +320,3 @@ dotSizeStr size =
         Recipe.Md -> "10px"
         Recipe.Lg -> "12px"
         Recipe.Xl -> "14px"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primary
-        Recipe.Secondary -> theme.colors.secondary
-        Recipe.Accent -> theme.colors.accent
-        Recipe.Neutral -> theme.colors.neutral
-        Recipe.Success -> theme.colors.success
-        Recipe.Warning -> theme.colors.warning
-        Recipe.Danger -> theme.colors.danger

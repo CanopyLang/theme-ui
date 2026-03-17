@@ -11,81 +11,76 @@ import Expect
 main : Test
 main =
     describe "Theme.Button"
-        [ test "view renders with default theme and no attributes" <| \_ ->
+        [ test "view renders with no attributes" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Click" []
+                _ = Button.view "Click" []
             in
             Expect.pass
         , test "view renders with primary color scheme" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Save" [ Button.primary ]
+                _ = Button.view "Save" [ Button.primary ]
             in
             Expect.pass
         , test "view renders with secondary color scheme" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Edit" [ Button.secondary ]
+                _ = Button.view "Edit" [ Button.secondary ]
             in
             Expect.pass
         , test "view renders with danger color scheme" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Delete" [ Button.danger ]
+                _ = Button.view "Delete" [ Button.danger ]
             in
             Expect.pass
         , test "view renders with xs size" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Tiny" [ Button.xs ]
+                _ = Button.view "Tiny" [ Button.xs ]
             in
             Expect.pass
         , test "view renders with xl size" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Big" [ Button.xl ]
+                _ = Button.view "Big" [ Button.xl ]
             in
             Expect.pass
         , test "view renders with outline visual" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Outline" [ Button.outline ]
+                _ = Button.view "Outline" [ Button.outline ]
             in
             Expect.pass
         , test "view renders with ghost visual" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Ghost" [ Button.ghost ]
+                _ = Button.view "Ghost" [ Button.ghost ]
             in
             Expect.pass
         , test "view renders with subtle visual" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Subtle" [ Button.subtle ]
+                _ = Button.view "Subtle" [ Button.subtle ]
             in
             Expect.pass
         , test "view renders disabled state" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Disabled" [ Button.disabled ]
+                _ = Button.view "Disabled" [ Button.disabled ]
             in
             Expect.pass
         , test "view renders loading state" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Loading" [ Button.loading ]
+                _ = Button.view "Loading" [ Button.loading ]
             in
             Expect.pass
         , test "view renders with multiple attributes combined" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "Submit"
+                _ = Button.view "Submit"
                     [ Button.primary
                     , Button.lg
                     , Button.solid
                     ]
             in
             Expect.pass
-        , test "view renders with dark theme" <| \_ ->
-            let
-                _ = Button.view Theme.defaultDarkTheme "Dark" [ Button.primary ]
-            in
-            Expect.pass
         , test "view renders with all color schemes" <| \_ ->
             let
-                _ = Button.view Theme.defaultTheme "A" [ Button.accent ]
-                _ = Button.view Theme.defaultTheme "N" [ Button.neutral ]
-                _ = Button.view Theme.defaultTheme "S" [ Button.success ]
-                _ = Button.view Theme.defaultTheme "W" [ Button.warning ]
+                accentBtn = Button.view "A" [ Button.accent ]
+                neutralBtn = Button.view "N" [ Button.neutral ]
+                successBtn = Button.view "S" [ Button.success ]
+                warningBtn = Button.view "W" [ Button.warning ]
             in
             Expect.pass
         ]

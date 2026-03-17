@@ -8,7 +8,9 @@ module Theme.Slider exposing
     )
 
 {-| Themed range slider component. Renders a horizontal track with a
-draggable thumb for selecting a numeric value within a range.
+draggable thumb for selecting a numeric value within a range. No Theme
+record is needed -- the component reads all styling from CSS custom
+properties set by the theme provider.
 
 # View
 @docs Attribute, view
@@ -29,10 +31,11 @@ draggable thumb for selecting a numeric value within a range.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -199,17 +202,18 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed slider. Takes a theme, the current numeric value,
-and a list of attributes.
+{-| Render a themed slider. Takes the current numeric value and a list
+of attributes. No Theme argument needed -- styling comes from the CSS
+cascade.
 
-    Theme.Slider.view theme 50.0
+    Theme.Slider.view 50.0
         [ Theme.Slider.label "Volume"
         , Theme.Slider.minValue 0
         , Theme.Slider.maxValue 100
         ]
 -}
-view : Theme -> Float -> List (Attribute msg) -> Html.Html msg
-view theme value attrs =
+view : Float -> List (Attribute msg) -> Html.Html msg
+view value attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -217,17 +221,20 @@ view theme value attrs =
         trackHeight =
             trackHeightForRecipeSize config.size
 
-        thumbSize =
+        thumbSz =
             thumbSizeForRecipeSize config.size
 
         borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.radiusForSize config.size
 
         fontSize =
-            Recipe.sizeToFont config.size
+            Styles.fontForSize config.size
+
+        schemeVarName =
+            Styles.schemeVar config.colorScheme
 
         accentColor =
-            schemeColor theme config.colorScheme
+            "var(--" ++ schemeVarName ++ ")"
 
         range =
             config.max - config.min
@@ -245,21 +252,27 @@ view theme value attrs =
             case config.labelText of
                 Just text ->
                     [ Html.div
-                        [ Attr.style "display" "flex"
-                        , Attr.style "justify-content" "space-between"
-                        , Attr.style "align-items" "center"
-                        , Attr.style "margin-bottom" theme.spacing.xs
+                        [ Css.css
+                            [ Css.property "display" "flex"
+                            , Css.property "justify-content" "space-between"
+                            , Css.property "align-items" "center"
+                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+                            ]
                         ]
                         [ Html.label
-                            [ Attr.style "font-size" fontSize
-                            , Attr.style "font-weight" theme.typography.weightMedium
-                            , Attr.style "color" theme.colors.fg
+                            [ Css.css
+                                [ fontSize
+                                , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                                , Css.property "color" "var(--theme-fg)"
+                                ]
                             ]
                             [ Html.text text ]
                         , Html.span
-                            [ Attr.style "font-size" fontSize
-                            , Attr.style "color" theme.colors.fgMuted
-                            , Attr.style "font-family" theme.typography.familyMono
+                            [ Css.css
+                                [ fontSize
+                                , Css.property "color" "var(--theme-fg-muted)"
+                                , Css.property "font-family" "var(--theme-font-family-mono)"
+                                ]
                             ]
                             [ Html.text (String.fromFloat value) ]
                         ]
@@ -269,26 +282,38 @@ view theme value attrs =
                     []
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "width" "100%"
-         , Attr.style "opacity"
-            (if config.isDisabled then "0.5" else "1")
+        ([ Css.css
+            ([ Css.property "display" "flex"
+             , Css.property "flex-direction" "column"
+             , Css.property "font-family" "inherit"
+             , Css.property "width" "100%"
+             ]
+             ++ (if config.isDisabled then
+                    [ Css.property "opacity" "0.5"
+                    , Css.property "pointer-events" "none"
+                    ]
+                 else
+                    []
+                )
+            )
          ]
             ++ config.htmlAttrs
         )
         (labelElement
             ++ [ Html.div
-                    [ Attr.style "position" "relative"
-                    , Attr.style "width" "100%"
-                    , Attr.style "height" thumbSize
-                    , Attr.style "display" "flex"
-                    , Attr.style "align-items" "center"
-                    , Attr.style "cursor"
-                        (if config.isDisabled then "not-allowed" else "pointer")
-                    , Attr.style "user-select" "none"
-                    , Attr.style "touch-action" "none"
+                    [ Css.css
+                        ([ Css.property "position" "relative"
+                         , Css.property "width" "100%"
+                         , Css.property "height" thumbSz
+                         , Css.property "display" "flex"
+                         , Css.property "align-items" "center"
+                         , Css.property "cursor"
+                            (if config.isDisabled then "not-allowed" else "pointer")
+                         , Css.property "user-select" "none"
+                         , Css.property "touch-action" "none"
+                         ]
+                         ++ Styles.focusRing
+                        )
                     , Attr.attribute "role" "slider"
                     , Attr.attribute "aria-valuemin" (String.fromFloat config.min)
                     , Attr.attribute "aria-valuemax" (String.fromFloat config.max)
@@ -304,36 +329,42 @@ view theme value attrs =
                     , Attr.tabindex 0
                     ]
                     [ Html.div
-                        [ Attr.style "position" "absolute"
-                        , Attr.style "left" "0"
-                        , Attr.style "right" "0"
-                        , Attr.style "height" trackHeight
-                        , Attr.style "border-radius" borderRadius
-                        , Attr.style "background-color" theme.colors.bgMuted
+                        [ Css.css
+                            [ Css.property "position" "absolute"
+                            , Css.property "left" "0"
+                            , Css.property "right" "0"
+                            , Css.property "height" trackHeight
+                            , Css.property "border-radius" borderRadius
+                            , Css.property "background-color" "var(--theme-bg-muted)"
+                            ]
                         ]
                         []
                     , Html.div
-                        [ Attr.style "position" "absolute"
-                        , Attr.style "left" "0"
-                        , Attr.style "width" posStr
-                        , Attr.style "height" trackHeight
-                        , Attr.style "border-radius" borderRadius
-                        , Attr.style "background-color" accentColor
-                        , Attr.style "transition" theme.transitions.fast
+                        [ Css.css
+                            [ Css.property "position" "absolute"
+                            , Css.property "left" "0"
+                            , Css.property "width" posStr
+                            , Css.property "height" trackHeight
+                            , Css.property "border-radius" borderRadius
+                            , Css.property "background-color" accentColor
+                            , Css.property "transition" "var(--theme-transition-fast)"
+                            ]
                         ]
                         []
                     , Html.div
-                        [ Attr.style "position" "absolute"
-                        , Attr.style "left" posStr
-                        , Attr.style "top" "50%"
-                        , Attr.style "transform" "translate(-50%, -50%)"
-                        , Attr.style "width" thumbSize
-                        , Attr.style "height" thumbSize
-                        , Attr.style "border-radius" theme.radii.full
-                        , Attr.style "background-color" theme.colors.bg
-                        , Attr.style "border" ("2px solid " ++ accentColor)
-                        , Attr.style "box-shadow" theme.shadows.sm
-                        , Attr.style "transition" theme.transitions.fast
+                        [ Css.css
+                            [ Css.property "position" "absolute"
+                            , Css.property "left" posStr
+                            , Css.property "top" "50%"
+                            , Css.property "transform" "translate(-50%, -50%)"
+                            , Css.property "width" thumbSz
+                            , Css.property "height" thumbSz
+                            , Css.property "border-radius" "var(--theme-radius-full)"
+                            , Css.property "background-color" "var(--theme-bg)"
+                            , Css.property "border" ("2px solid " ++ accentColor)
+                            , Css.property "box-shadow" "var(--theme-shadow-sm)"
+                            , Css.property "transition" "var(--theme-transition-fast)"
+                            ]
                         ]
                         []
                     ]
@@ -362,15 +393,3 @@ thumbSizeForRecipeSize size =
         Recipe.Md -> "18px"
         Recipe.Lg -> "22px"
         Recipe.Xl -> "26px"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primary
-        Recipe.Secondary -> theme.colors.secondary
-        Recipe.Accent -> theme.colors.accent
-        Recipe.Neutral -> theme.colors.neutral
-        Recipe.Success -> theme.colors.success
-        Recipe.Warning -> theme.colors.warning
-        Recipe.Danger -> theme.colors.danger

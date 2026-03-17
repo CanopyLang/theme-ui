@@ -8,6 +8,7 @@ module Theme.DatePicker exposing
 
 {-| Themed date picker combining a date input with a dropdown calendar.
 Renders a styled input that reveals a calendar popover for date selection.
+Styling comes from CSS custom properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -25,10 +26,11 @@ Renders a styled input that reveals a calendar popover for date selection.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -184,41 +186,40 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed date picker. Takes a theme, whether the calendar popover
+{-| Render a themed date picker. Takes whether the calendar popover
 is open, the currently selected date string, and a list of attributes.
 
-    Theme.DatePicker.view theme False "2026-03-14"
+    Theme.DatePicker.view False "2026-03-14"
         [ Theme.DatePicker.label "Start date"
         , Theme.DatePicker.required
         ]
 -}
-view : Theme -> Bool -> String -> List (Attribute msg) -> Html.Html msg
-view theme isOpen value attrs =
+view : Bool -> String -> List (Attribute msg) -> Html.Html msg
+view isOpen value attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        padding =
-            paddingForSize config.size
-
-        fontSize =
-            Recipe.sizeToFont config.size
+        accentVar =
+            Styles.schemeVar config.colorScheme
 
         borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.radiusForSize config.size
 
-        accentColor =
-            schemeColor theme config.colorScheme
+        fontSize =
+            Styles.fontForSize config.size
 
         labelElement =
             case config.labelText of
                 Just text ->
                     [ Html.label
-                        [ Attr.style "display" "block"
-                        , Attr.style "margin-bottom" theme.spacing.xs
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-weight" theme.typography.weightMedium
-                        , Attr.style "color" theme.colors.fg
+                        [ Css.css
+                            [ Css.property "display" "block"
+                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+                            , Css.property "font-size" fontSize
+                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                            , Css.property "color" "var(--theme-fg)"
+                            ]
                         ]
                         [ Html.text text ]
                     ]
@@ -234,31 +235,41 @@ view theme isOpen value attrs =
 
         displayColor =
             if String.isEmpty value then
-                theme.colors.fgMuted
+                "var(--theme-fg-muted)"
             else
-                theme.colors.fg
+                "var(--theme-fg)"
 
         triggerButton =
             Html.button
-                [ Attr.style "display" "flex"
-                , Attr.style "align-items" "center"
-                , Attr.style "justify-content" "space-between"
-                , Attr.style "width" "100%"
-                , Attr.style "padding" padding
-                , Attr.style "font-size" fontSize
-                , Attr.style "font-family" theme.typography.family
-                , Attr.style "line-height" theme.typography.lineHeightNormal
-                , Attr.style "color" displayColor
-                , Attr.style "background-color" theme.colors.bg
-                , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                , Attr.style "border-radius" borderRadius
-                , Attr.style "cursor"
-                    (if config.isDisabled then "not-allowed" else "pointer")
-                , Attr.style "opacity"
-                    (if config.isDisabled then "0.5" else "1")
-                , Attr.style "transition" theme.transitions.fast
-                , Attr.style "text-align" "left"
-                , Attr.style "box-sizing" "border-box"
+                [ Css.css
+                    ([ Css.property "display" "flex"
+                     , Css.property "align-items" "center"
+                     , Css.property "justify-content" "space-between"
+                     , Css.property "width" "100%"
+                     , Css.property "padding" (Styles.paddingForSize config.size)
+                     , Css.property "font-size" fontSize
+                     , Css.property "font-family" "var(--theme-font-family)"
+                     , Css.property "line-height" "var(--theme-line-height-normal)"
+                     , Css.property "color" displayColor
+                     , Css.property "background-color" "var(--theme-bg)"
+                     , Css.property "border" "1px solid var(--theme-border)"
+                     , Css.property "border-radius" borderRadius
+                     , Css.property "cursor"
+                        (if config.isDisabled then "not-allowed" else "pointer")
+                     , Css.property "transition" "var(--theme-transition-fast)"
+                     , Css.property "text-align" "left"
+                     , Css.property "box-sizing" "border-box"
+                     , Css.hover
+                        [ Css.property "border-color" "var(--theme-border-hover)" ]
+                     , Css.focusVisible
+                        [ Css.property "outline" ("2px solid var(--" ++ accentVar ++ ")")
+                        , Css.property "outline-offset" "2px"
+                        ]
+                     , Css.active
+                        [ Css.property "transform" "scale(0.99)" ]
+                     ]
+                        ++ Styles.disabledStyle
+                    )
                 , Attr.disabled config.isDisabled
                 , Attr.attribute "aria-haspopup" "dialog"
                 , Attr.attribute "aria-expanded" (boolStr isOpen)
@@ -266,9 +277,11 @@ view theme isOpen value attrs =
                 ]
                 [ Html.span [] [ Html.text displayValue ]
                 , Html.span
-                    [ Attr.style "font-size" "0.75em"
-                    , Attr.style "color" theme.colors.fgMuted
-                    , Attr.style "margin-left" theme.spacing.sm
+                    [ Css.css
+                        [ Css.property "font-size" "0.75em"
+                        , Css.property "color" "var(--theme-fg-muted)"
+                        , Css.property "margin-left" "var(--theme-spacing-sm)"
+                        ]
                     ]
                     [ Html.text "\u{1F4C5}" ]
                 ]
@@ -276,38 +289,42 @@ view theme isOpen value attrs =
         calendarPopover =
             if isOpen then
                 [ Html.div
-                    [ Attr.style "position" "absolute"
-                    , Attr.style "top" "100%"
-                    , Attr.style "left" "0"
-                    , Attr.style "margin-top" theme.spacing.xs
-                    , Attr.style "background-color" theme.colors.bg
-                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                    , Attr.style "border-radius" borderRadius
-                    , Attr.style "box-shadow" theme.shadows.lg
-                    , Attr.style "padding" theme.spacing.sm
-                    , Attr.style "z-index" "100"
+                    [ Css.css
+                        [ Css.property "position" "absolute"
+                        , Css.property "top" "100%"
+                        , Css.property "left" "0"
+                        , Css.property "margin-top" "var(--theme-spacing-xs)"
+                        , Css.property "background-color" "var(--theme-bg)"
+                        , Css.property "border" "1px solid var(--theme-border)"
+                        , Css.property "border-radius" borderRadius
+                        , Css.property "box-shadow" "var(--theme-shadow-lg)"
+                        , Css.property "padding" "var(--theme-spacing-sm)"
+                        , Css.property "z-index" "100"
+                        ]
                     , Attr.attribute "role" "dialog"
                     , Attr.attribute "aria-modal" "false"
                     , Attr.attribute "aria-label" "Choose date"
                     ]
-                    [ viewMiniCalendar theme config accentColor ]
+                    [ viewMiniCalendar config accentVar ]
                 ]
             else
                 []
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "position" "relative"
+        ([ Css.css
+            [ Css.property "display" "flex"
+            , Css.property "flex-direction" "column"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "position" "relative"
+            ]
          ]
             ++ config.htmlAttrs
         )
         (labelElement ++ [ triggerButton ] ++ calendarPopover)
 
 
-viewMiniCalendar : Theme -> Config msg -> String -> Html.Html msg
-viewMiniCalendar theme config accentColor =
+viewMiniCalendar : Config msg -> String -> Html.Html msg
+viewMiniCalendar config accentVar =
     let
         weekDays =
             [ "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" ]
@@ -320,72 +337,114 @@ viewMiniCalendar theme config accentColor =
         , Attr.attribute "aria-label" "Calendar"
         ]
         [ Html.div
-            [ Attr.style "display" "flex"
-            , Attr.style "justify-content" "space-between"
-            , Attr.style "align-items" "center"
-            , Attr.style "padding-bottom" theme.spacing.xs
+            [ Css.css
+                [ Css.property "display" "flex"
+                , Css.property "justify-content" "space-between"
+                , Css.property "align-items" "center"
+                , Css.property "padding-bottom" "var(--theme-spacing-xs)"
+                ]
             ]
             [ Html.button
-                [ Attr.style "background" "none"
-                , Attr.style "border" "none"
-                , Attr.style "cursor" "pointer"
-                , Attr.style "color" theme.colors.fg
+                [ Css.css
+                    [ Css.property "background" "none"
+                    , Css.property "border" "none"
+                    , Css.property "cursor" "pointer"
+                    , Css.property "color" "var(--theme-fg)"
+                    , Css.property "border-radius" "var(--theme-radius-sm)"
+                    , Css.property "transition" "var(--theme-transition-fast)"
+                    , Css.hover
+                        [ Css.property "background-color" "var(--theme-bg-hover)" ]
+                    , Css.focusVisible
+                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                        , Css.property "outline-offset" "2px"
+                        ]
+                    ]
                 , Attr.attribute "aria-label" "Previous month"
                 ]
                 [ Html.text "\u{2039}" ]
             , Html.span
-                [ Attr.style "font-weight" theme.typography.weightSemibold
-                , Attr.style "font-size" "0.9em"
+                [ Css.css
+                    [ Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                    , Css.property "font-size" "0.9em"
+                    ]
                 ]
                 [ Html.text "March 2026" ]
             , Html.button
-                [ Attr.style "background" "none"
-                , Attr.style "border" "none"
-                , Attr.style "cursor" "pointer"
-                , Attr.style "color" theme.colors.fg
+                [ Css.css
+                    [ Css.property "background" "none"
+                    , Css.property "border" "none"
+                    , Css.property "cursor" "pointer"
+                    , Css.property "color" "var(--theme-fg)"
+                    , Css.property "border-radius" "var(--theme-radius-sm)"
+                    , Css.property "transition" "var(--theme-transition-fast)"
+                    , Css.hover
+                        [ Css.property "background-color" "var(--theme-bg-hover)" ]
+                    , Css.focusVisible
+                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                        , Css.property "outline-offset" "2px"
+                        ]
+                    ]
                 , Attr.attribute "aria-label" "Next month"
                 ]
                 [ Html.text "\u{203A}" ]
             ]
         , Html.div
-            [ Attr.style "display" "grid"
-            , Attr.style "grid-template-columns" "repeat(7, 1fr)"
-            , Attr.style "gap" "2px"
+            [ Css.css
+                [ Css.property "display" "grid"
+                , Css.property "grid-template-columns" "repeat(7, 1fr)"
+                , Css.property "gap" "2px"
+                ]
             ]
             (List.map
                 (\wd ->
                     Html.div
-                        [ Attr.style "text-align" "center"
-                        , Attr.style "padding" "2px"
-                        , Attr.style "font-size" "0.8em"
-                        , Attr.style "color" theme.colors.fgMuted
-                        , Attr.style "font-weight" theme.typography.weightMedium
+                        [ Css.css
+                            [ Css.property "text-align" "center"
+                            , Css.property "padding" "2px"
+                            , Css.property "font-size" "0.8em"
+                            , Css.property "color" "var(--theme-fg-muted)"
+                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                            ]
                         ]
                         [ Html.text wd ]
                 )
                 weekDays
             )
         , Html.div
-            [ Attr.style "display" "grid"
-            , Attr.style "grid-template-columns" "repeat(7, 1fr)"
-            , Attr.style "gap" "2px"
+            [ Css.css
+                [ Css.property "display" "grid"
+                , Css.property "grid-template-columns" "repeat(7, 1fr)"
+                , Css.property "gap" "2px"
+                ]
             ]
             (List.map
                 (\day ->
                     Html.button
-                        [ Attr.style "width" cellSize
-                        , Attr.style "height" cellSize
-                        , Attr.style "display" "flex"
-                        , Attr.style "align-items" "center"
-                        , Attr.style "justify-content" "center"
-                        , Attr.style "border" "none"
-                        , Attr.style "border-radius" theme.radii.full
-                        , Attr.style "background-color" "transparent"
-                        , Attr.style "color" theme.colors.fg
-                        , Attr.style "cursor" "pointer"
-                        , Attr.style "font-family" "inherit"
-                        , Attr.style "font-size" "0.85em"
-                        , Attr.style "transition" theme.transitions.fast
+                        [ Css.css
+                            [ Css.property "width" cellSize
+                            , Css.property "height" cellSize
+                            , Css.property "display" "flex"
+                            , Css.property "align-items" "center"
+                            , Css.property "justify-content" "center"
+                            , Css.property "border" "none"
+                            , Css.property "border-radius" "var(--theme-radius-full)"
+                            , Css.property "background-color" "transparent"
+                            , Css.property "color" "var(--theme-fg)"
+                            , Css.property "cursor" "pointer"
+                            , Css.property "font-family" "inherit"
+                            , Css.property "font-size" "0.85em"
+                            , Css.property "transition" "var(--theme-transition-fast)"
+                            , Css.hover
+                                [ Css.property "background-color" "var(--theme-bg-hover)" ]
+                            , Css.focusVisible
+                                [ Css.property "outline" "2px solid var(--theme-ring)"
+                                , Css.property "outline-offset" "2px"
+                                ]
+                            , Css.active
+                                [ Css.property "background-color" ("var(--" ++ accentVar ++ ")")
+                                , Css.property "color" ("var(--" ++ Styles.schemeFgVar config.colorScheme ++ ")")
+                                ]
+                            ]
                         , Attr.attribute "role" "gridcell"
                         ]
                         [ Html.text (String.fromInt day) ]
@@ -396,25 +455,6 @@ viewMiniCalendar theme config accentColor =
 
 
 -- INTERNAL HELPERS
-
-
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs ->
-            "0.125rem 0.375rem"
-
-        Recipe.Sm ->
-            "0.25rem 0.625rem"
-
-        Recipe.Md ->
-            "0.5rem 0.75rem"
-
-        Recipe.Lg ->
-            "0.625rem 1rem"
-
-        Recipe.Xl ->
-            "0.75rem 1.25rem"
 
 
 cellSizeForRecipeSize : Recipe.Size -> String
@@ -434,31 +474,6 @@ cellSizeForRecipeSize size =
 
         Recipe.Xl ->
             "42px"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.neutral
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger
 
 
 boolStr : Bool -> String

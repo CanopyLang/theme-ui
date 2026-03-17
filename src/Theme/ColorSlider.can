@@ -8,7 +8,8 @@ module Theme.ColorSlider exposing
 
 {-| Themed color channel slider. Renders a horizontal gradient track for a
 single color channel (hue, saturation, brightness, red, green, blue, or
-alpha) with a draggable thumb.
+alpha) with a draggable thumb. Styling comes from CSS custom properties --
+no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -26,10 +27,11 @@ alpha) with a draggable thumb.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- CHANNEL
@@ -128,15 +130,15 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color channel slider. Takes a theme, the channel type,
+{-| Render a themed color channel slider. Takes the channel type,
 the current value (0.0-1.0 for most channels, 0.0-360.0 for hue), and a
 list of attributes.
 
-    Theme.ColorSlider.view theme Hue 217.0 []
-    Theme.ColorSlider.view theme Alpha 0.8 []
+    Theme.ColorSlider.view Hue 217.0 []
+    Theme.ColorSlider.view Alpha 0.8 []
 -}
-view : Theme -> Channel -> Float -> List (Attribute msg) -> Html.Html msg
-view theme channel value attrs =
+view : Channel -> Float -> List (Attribute msg) -> Html.Html msg
+view channel value attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -148,7 +150,7 @@ view theme channel value attrs =
             thumbSizeForRecipeSize config.size
 
         borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.radiusForSize config.size
 
         gradient =
             gradientForChannel channel
@@ -166,26 +168,34 @@ view theme channel value attrs =
             String.fromFloat normalizedPos ++ "%"
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "gap" theme.spacing.xs
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "opacity"
-            (if config.isDisabled then "0.5" else "1")
+        ([ Css.css
+            ([ Css.property "display" "flex"
+             , Css.property "flex-direction" "column"
+             , Css.property "gap" "var(--theme-spacing-xs)"
+             , Css.property "font-family" "var(--theme-font-family)"
+             ]
+                ++ Styles.disabledStyle
+            )
          ]
             ++ config.htmlAttrs
         )
         [ Html.div
-            [ Attr.style "position" "relative"
-            , Attr.style "width" "100%"
-            , Attr.style "height" trackHeight
-            , Attr.style "border-radius" borderRadius
-            , Attr.style "background" gradient
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "cursor"
-                (if config.isDisabled then "not-allowed" else "pointer")
-            , Attr.style "user-select" "none"
-            , Attr.style "touch-action" "none"
+            [ Css.css
+                [ Css.property "position" "relative"
+                , Css.property "width" "100%"
+                , Css.property "height" trackHeight
+                , Css.property "border-radius" borderRadius
+                , Css.property "background" gradient
+                , Css.property "border" "1px solid var(--theme-border)"
+                , Css.property "cursor"
+                    (if config.isDisabled then "not-allowed" else "pointer")
+                , Css.property "user-select" "none"
+                , Css.property "touch-action" "none"
+                , Css.focusVisible
+                    [ Css.property "outline" "2px solid var(--theme-ring)"
+                    , Css.property "outline-offset" "2px"
+                    ]
+                ]
             , Attr.attribute "role" "slider"
             , Attr.attribute "aria-label" channelLabel
             , Attr.attribute "aria-valuemin" "0"
@@ -194,16 +204,18 @@ view theme channel value attrs =
             , Attr.tabindex 0
             ]
             [ Html.div
-                [ Attr.style "position" "absolute"
-                , Attr.style "left" posStr
-                , Attr.style "top" "50%"
-                , Attr.style "transform" "translate(-50%, -50%)"
-                , Attr.style "width" thumbSize
-                , Attr.style "height" thumbSize
-                , Attr.style "border-radius" theme.radii.full
-                , Attr.style "border" "2px solid white"
-                , Attr.style "box-shadow" ("0 0 0 1px rgba(0,0,0,0.3), " ++ theme.shadows.sm)
-                , Attr.style "pointer-events" "none"
+                [ Css.css
+                    [ Css.property "position" "absolute"
+                    , Css.property "left" posStr
+                    , Css.property "top" "50%"
+                    , Css.property "transform" "translate(-50%, -50%)"
+                    , Css.property "width" thumbSize
+                    , Css.property "height" thumbSize
+                    , Css.property "border-radius" "var(--theme-radius-full)"
+                    , Css.property "border" "2px solid white"
+                    , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
+                    , Css.property "pointer-events" "none"
+                    ]
                 ]
                 []
             ]

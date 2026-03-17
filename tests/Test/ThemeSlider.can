@@ -13,18 +13,18 @@ main =
     describe "Theme.Slider"
         [ test "view renders with default attributes" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 50.0 []
+                _ = Slider.view 50.0 []
             in
             Expect.pass
         , test "view renders with label" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 75.0
+                _ = Slider.view 75.0
                     [ Slider.label "Volume" ]
             in
             Expect.pass
         , test "view renders with custom range" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 5.0
+                _ = Slider.view 5.0
                     [ Slider.minValue 0
                     , Slider.maxValue 10
                     , Slider.step 0.5
@@ -33,43 +33,43 @@ main =
             Expect.pass
         , test "view renders disabled" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 30.0
+                _ = Slider.view 30.0
                     [ Slider.disabled ]
             in
             Expect.pass
         , test "view renders with primary color scheme" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 50.0
+                _ = Slider.view 50.0
                     [ Slider.primary ]
             in
             Expect.pass
         , test "view renders with accent color scheme" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 50.0
+                _ = Slider.view 50.0
                     [ Slider.accent ]
             in
             Expect.pass
         , test "view renders with danger color scheme" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 50.0
+                _ = Slider.view 50.0
                     [ Slider.danger ]
             in
             Expect.pass
         , test "view renders with xs size" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 50.0
+                _ = Slider.view 50.0
                     [ Slider.xs ]
             in
             Expect.pass
         , test "view renders with xl size" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 50.0
+                _ = Slider.view 50.0
                     [ Slider.xl ]
             in
             Expect.pass
         , test "view renders at minimum value" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 0.0
+                _ = Slider.view 0.0
                     [ Slider.minValue 0
                     , Slider.maxValue 100
                     ]
@@ -77,15 +77,15 @@ main =
             Expect.pass
         , test "view renders at maximum value" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 100.0
+                _ = Slider.view 100.0
                     [ Slider.minValue 0
                     , Slider.maxValue 100
                     ]
             in
             Expect.pass
-        , test "view renders with dark theme" <| \_ ->
+        , test "view renders with secondary color scheme" <| \_ ->
             let
-                _ = Slider.view Theme.defaultDarkTheme 50.0
+                _ = Slider.view 50.0
                     [ Slider.label "Brightness"
                     , Slider.secondary
                     ]
@@ -93,7 +93,7 @@ main =
             Expect.pass
         , test "view renders with combined attributes" <| \_ ->
             let
-                _ = Slider.view Theme.defaultTheme 42.0
+                _ = Slider.view 42.0
                     [ Slider.label "Opacity"
                     , Slider.minValue 0
                     , Slider.maxValue 100

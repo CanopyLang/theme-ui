@@ -13,12 +13,12 @@ main =
     describe "Theme.Select"
         [ test "view renders closed select with no options" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False [] []
+                _ = Select.view False [] []
             in
             Expect.pass
         , test "view renders closed select with options" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "Alpha" True
                     , Select.option "b" "Beta" False
                     ]
@@ -27,7 +27,7 @@ main =
             Expect.pass
         , test "view renders open select with dropdown" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme True
+                _ = Select.view True
                     [ Select.option "a" "Alpha" False
                     , Select.option "b" "Beta" True
                     ]
@@ -36,70 +36,70 @@ main =
             Expect.pass
         , test "view renders with label" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "x" "X" False ]
                     [ Select.label "Choose" ]
             in
             Expect.pass
         , test "view renders with placeholder" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     []
                     [ Select.placeholder "Pick one..." ]
             in
             Expect.pass
         , test "view renders disabled" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" False ]
                     [ Select.disabled ]
             in
             Expect.pass
         , test "view renders required" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" False ]
                     [ Select.required ]
             in
             Expect.pass
         , test "view renders with primary color scheme" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" True ]
                     [ Select.primary ]
             in
             Expect.pass
         , test "view renders with danger color scheme" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" True ]
                     [ Select.danger ]
             in
             Expect.pass
         , test "view renders with xs size" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" True ]
                     [ Select.xs ]
             in
             Expect.pass
         , test "view renders with xl size" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" True ]
                     [ Select.xl ]
             in
             Expect.pass
-        , test "view renders with dark theme" <| \_ ->
+        , test "view renders with accent color scheme" <| \_ ->
             let
-                _ = Select.view Theme.defaultDarkTheme False
+                _ = Select.view False
                     [ Select.option "a" "A" True ]
                     [ Select.accent ]
             in
             Expect.pass
         , test "view renders with combined attributes" <| \_ ->
             let
-                _ = Select.view Theme.defaultTheme True
+                _ = Select.view True
                     [ Select.option "a" "Alpha" True
                     , Select.option "b" "Beta" False
                     ]

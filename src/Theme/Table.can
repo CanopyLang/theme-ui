@@ -10,7 +10,8 @@ module Theme.Table exposing
 
 {-| Themed data table component. Renders a fully styled HTML table with
 column headers and row data, supporting striped rows, borders, and hover
-highlighting.
+highlighting. Styling uses CSS custom properties -- no Theme record
+needed.
 
 # View
 @docs Attribute, view
@@ -34,10 +35,11 @@ highlighting.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- COLUMN
@@ -218,40 +220,38 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed data table. Takes a theme, list of column definitions,
-list of row data, and a list of attributes.
+{-| Render a themed data table. Takes a list of column definitions, a
+list of row data, and a list of attributes. No Theme argument needed --
+styling comes from the CSS cascade.
 
-    Theme.Table.view theme
+    Theme.Table.view
         [ Table.column "Name" (\u -> Html.text u.name)
         , Table.column "Email" (\u -> Html.text u.email)
         ]
         users
         [ Table.striped, Table.bordered ]
 -}
-view : Theme -> List (Column row msg) -> List row -> List (Attribute msg) -> Html.Html msg
-view theme columns rows attrs =
+view : List (Column row msg) -> List row -> List (Attribute msg) -> Html.Html msg
+view columns rows attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
         cellPadding =
-            paddingForSize config.size
+            Styles.paddingForSize config.size
 
         fontSize =
-            Recipe.sizeToFont config.size
+            Styles.fontForSize config.size
 
-        headerBg =
-            headerBgColor theme config.colorScheme
+        headerBgVar =
+            headerBgVarForScheme config.colorScheme
 
-        headerFg =
-            headerFgColor theme config.colorScheme
-
-        borderColor =
-            theme.colors.border
+        headerFgVar =
+            headerFgVarForScheme config.colorScheme
 
         borderAttr =
             if config.isBordered then
-                theme.borders.thin ++ " solid " ++ borderColor
+                "1px solid var(--theme-border)"
             else
                 "none"
 
@@ -259,11 +259,13 @@ view theme columns rows attrs =
             case config.captionText of
                 Just text ->
                     [ Html.caption
-                        [ Attr.style "padding" cellPadding
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "color" theme.colors.fgMuted
-                        , Attr.style "text-align" "left"
-                        , Attr.style "caption-side" "top"
+                        [ Css.css
+                            [ Css.property "padding" cellPadding
+                            , Css.property "font-size" fontSize
+                            , Css.property "color" "var(--theme-fg-muted)"
+                            , Css.property "text-align" "left"
+                            , Css.property "caption-side" "top"
+                            ]
                         ]
                         [ Html.text text ]
                     ]
@@ -277,14 +279,16 @@ view theme columns rows attrs =
                     (List.map
                         (\col ->
                             Html.th
-                                [ Attr.style "padding" cellPadding
-                                , Attr.style "font-size" fontSize
-                                , Attr.style "font-weight" theme.typography.weightSemibold
-                                , Attr.style "text-align" "left"
-                                , Attr.style "background-color" headerBg
-                                , Attr.style "color" headerFg
-                                , Attr.style "border-bottom" (theme.borders.normal ++ " solid " ++ borderColor)
-                                , Attr.style "border" borderAttr
+                                [ Css.css
+                                    [ Css.property "padding" cellPadding
+                                    , Css.property "font-size" fontSize
+                                    , Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                                    , Css.property "text-align" "left"
+                                    , Css.property "background-color" headerBgVar
+                                    , Css.property "color" headerFgVar
+                                    , Css.property "border-bottom" "2px solid var(--theme-border)"
+                                    , Css.property "border" borderAttr
+                                    ]
                                 , Attr.attribute "scope" "col"
                                 ]
                                 [ Html.text col.header ]
@@ -300,20 +304,34 @@ view theme columns rows attrs =
                         let
                             rowBg =
                                 if config.isStriped && modBy 2 idx == 1 then
-                                    theme.colors.bgSubtle
+                                    "var(--theme-bg-subtle)"
                                 else
                                     "transparent"
+
+                            hoverStyles =
+                                if config.isHoverable then
+                                    [ Css.hover
+                                        [ Css.property "background-color" "var(--theme-bg-subtle)" ]
+                                    ]
+                                else
+                                    []
                         in
                         Html.tr
-                            [ Attr.style "background-color" rowBg ]
+                            [ Css.css
+                                ([ Css.property "background-color" rowBg ]
+                                    ++ hoverStyles
+                                )
+                            ]
                             (List.map
                                 (\col ->
                                     Html.td
-                                        [ Attr.style "padding" cellPadding
-                                        , Attr.style "font-size" fontSize
-                                        , Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ borderColor)
-                                        , Attr.style "border" borderAttr
-                                        , Attr.style "color" theme.colors.fg
+                                        [ Css.css
+                                            [ Css.property "padding" cellPadding
+                                            , Css.property "font-size" fontSize
+                                            , Css.property "border-bottom" "1px solid var(--theme-border)"
+                                            , Css.property "border" borderAttr
+                                            , Css.property "color" "var(--theme-fg)"
+                                            ]
                                         ]
                                         [ col.viewCell row ]
                                 )
@@ -324,10 +342,12 @@ view theme columns rows attrs =
                 )
     in
     Html.table
-        ([ Attr.style "width" "100%"
-         , Attr.style "border-collapse" "collapse"
-         , Attr.style "font-family" theme.typography.family
-         , Attr.style "line-height" theme.typography.lineHeightNormal
+        ([ Css.css
+            [ Css.property "width" "100%"
+            , Css.property "border-collapse" "collapse"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "line-height" "var(--theme-line-height-normal)"
+            ]
          , Attr.attribute "role" "table"
          ]
             ++ config.htmlAttrs
@@ -338,70 +358,21 @@ view theme columns rows attrs =
 -- INTERNAL HELPERS
 
 
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs ->
-            "0.25rem 0.5rem"
-
-        Recipe.Sm ->
-            "0.375rem 0.75rem"
-
-        Recipe.Md ->
-            "0.5rem 1rem"
-
-        Recipe.Lg ->
-            "0.75rem 1.25rem"
-
-        Recipe.Xl ->
-            "1rem 1.5rem"
-
-
-headerBgColor : Theme -> Recipe.ColorScheme -> String
-headerBgColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.bgSubtle
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger
-
-
-headerFgColor : Theme -> Recipe.ColorScheme -> String
-headerFgColor theme scheme =
+headerBgVarForScheme : Recipe.ColorScheme -> String
+headerBgVarForScheme scheme =
     case scheme of
         Recipe.Neutral ->
-            theme.colors.fg
+            "var(--theme-bg-subtle)"
 
-        Recipe.Primary ->
-            theme.colors.primaryFg
+        _ ->
+            "var(--" ++ Styles.schemeVar scheme ++ ")"
 
-        Recipe.Secondary ->
-            theme.colors.secondaryFg
 
-        Recipe.Accent ->
-            theme.colors.accentFg
+headerFgVarForScheme : Recipe.ColorScheme -> String
+headerFgVarForScheme scheme =
+    case scheme of
+        Recipe.Neutral ->
+            "var(--theme-fg)"
 
-        Recipe.Success ->
-            theme.colors.successFg
-
-        Recipe.Warning ->
-            theme.colors.warningFg
-
-        Recipe.Danger ->
-            theme.colors.dangerFg
+        _ ->
+            "var(--" ++ Styles.schemeFgVar scheme ++ ")"

@@ -1,20 +1,23 @@
 module Theme exposing
     ( Theme
-    , defaultTheme, defaultDarkTheme
+    , ThemeConfig, config
+    , light, dark, ocean, forest, rose
     , provider
     , cssVar, cssVarValue
     )
 
-{-| Central theme record and provider for the design system.
-
-A `Theme` bundles all design tokens into a single value that the
-`provider` function converts into CSS custom properties on a wrapper
-element. Child components reference these properties through the
-`cssVar` helper, making the entire tree re-stylable by swapping the
-theme at the root.
+{-| CSS-var-first theme system. A `Theme` bundles all design tokens into a
+single record. The `provider` function converts one or more themes into
+CSS custom properties scoped via a `data-theme` attribute on a wrapper
+element. Components never receive the Theme record directly — they read
+styling from cascading CSS custom properties, so switching themes is a
+single attribute change with zero re-renders.
 
 # Theme
-@docs Theme, defaultTheme, defaultDarkTheme
+@docs Theme, ThemeConfig, config
+
+# Built-in Themes
+@docs light, dark, ocean, forest, rose
 
 # Provider
 @docs provider
@@ -31,9 +34,9 @@ import Theme.Tokens as Tokens
 -- TYPES
 
 
-{-| Complete theme containing every token scale. Pass this to `provider`
-to make the tokens available as CSS custom properties to all descendant
-components. -}
+{-| Complete theme containing every token scale. Pass this to `config` to
+create a `ThemeConfig`, then to `provider` to make the tokens available as
+CSS custom properties. -}
 type alias Theme =
     { colors : Tokens.ColorScale
     , spacing : Tokens.SpacingScale
@@ -45,13 +48,29 @@ type alias Theme =
     }
 
 
--- DEFAULTS
+{-| A named theme configuration for the provider. -}
+type alias ThemeConfig =
+    { name : String
+    , theme : Theme
+    }
+
+
+{-| Create a named theme configuration for use with `provider`.
+
+    Theme.config "light" Theme.light
+-}
+config : String -> Theme -> ThemeConfig
+config name theme =
+    { name = name, theme = theme }
+
+
+-- BUILT-IN THEMES
 
 
 {-| Light theme with neutral grays, blue primary, and standard spacing.
 Suitable as a sensible starting point for most applications. -}
-defaultTheme : Theme
-defaultTheme =
+light : Theme
+light =
     { colors = Tokens.defaultColorScale
     , spacing = Tokens.defaultSpacingScale
     , radii = Tokens.defaultRadiusScale
@@ -65,43 +84,56 @@ defaultTheme =
 {-| Dark theme with inverted luminance. Backgrounds are dark grays,
 foregrounds are light, and accent colors are slightly adjusted for
 contrast on dark surfaces. -}
-defaultDarkTheme : Theme
-defaultDarkTheme =
-    { colors =
-        { bg = "#0a0a0a"
-        , bgSubtle = "#171717"
-        , bgMuted = "#262626"
-        , fg = "#fafafa"
-        , fgMuted = "#a3a3a3"
-        , border = "#404040"
-        , borderHover = "#525252"
-        , ring = "rgba(96, 165, 250, 0.5)"
-        , primary = "#60a5fa"
-        , primaryFg = "#0a0a0a"
-        , primaryHover = "#93bbfd"
-        , secondary = "#818cf8"
-        , secondaryFg = "#0a0a0a"
-        , accent = "#a78bfa"
-        , accentFg = "#0a0a0a"
-        , success = "#4ade80"
-        , successFg = "#0a0a0a"
-        , warning = "#fbbf24"
-        , warningFg = "#0a0a0a"
-        , danger = "#f87171"
-        , dangerFg = "#0a0a0a"
-        , neutral = "#a3a3a3"
-        , neutralFg = "#0a0a0a"
-        }
+dark : Theme
+dark =
+    { colors = Tokens.defaultDarkColorScale
     , spacing = Tokens.defaultSpacingScale
     , radii = Tokens.defaultRadiusScale
     , typography = Tokens.defaultFontScale
-    , shadows =
-        { none = "none"
-        , sm = "0 1px 2px 0 rgba(0, 0, 0, 0.3)"
-        , md = "0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3)"
-        , lg = "0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3)"
-        , xl = "0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4)"
-        }
+    , shadows = Tokens.defaultDarkShadowScale
+    , borders = Tokens.defaultBorderScale
+    , transitions = Tokens.defaultTransitionScale
+    }
+
+
+{-| Ocean theme with deep navy backgrounds and teal/cyan accents.
+A cool, aquatic aesthetic suited for data-heavy dashboards and technical
+interfaces. -}
+ocean : Theme
+ocean =
+    { colors = Tokens.oceanColorScale
+    , spacing = Tokens.defaultSpacingScale
+    , radii = Tokens.defaultRadiusScale
+    , typography = Tokens.defaultFontScale
+    , shadows = Tokens.oceanShadowScale
+    , borders = Tokens.defaultBorderScale
+    , transitions = Tokens.defaultTransitionScale
+    }
+
+
+{-| Forest theme with dark green and earth-tone backgrounds, emerald
+accents. An organic, nature-inspired look. -}
+forest : Theme
+forest =
+    { colors = Tokens.forestColorScale
+    , spacing = Tokens.defaultSpacingScale
+    , radii = Tokens.defaultRadiusScale
+    , typography = Tokens.defaultFontScale
+    , shadows = Tokens.forestShadowScale
+    , borders = Tokens.defaultBorderScale
+    , transitions = Tokens.defaultTransitionScale
+    }
+
+
+{-| Rose theme with warm neutral backgrounds and pink/rose accents.
+A soft, approachable design for consumer-facing products. -}
+rose : Theme
+rose =
+    { colors = Tokens.roseColorScale
+    , spacing = Tokens.defaultSpacingScale
+    , radii = Tokens.defaultRadiusScale
+    , typography = Tokens.defaultFontScale
+    , shadows = Tokens.roseShadowScale
     , borders = Tokens.defaultBorderScale
     , transitions = Tokens.defaultTransitionScale
     }
@@ -110,89 +142,140 @@ defaultDarkTheme =
 -- PROVIDER
 
 
-{-| Wrap children in a `div` that sets all theme tokens as CSS custom
-properties via inline styles. Every descendant can reference these
-properties with `var(--theme-*)`.
+{-| Wrap children in a themed container. Generates a `<style>` tag with
+CSS custom properties for each provided theme, scoped via
+`[data-theme="name"]` selectors. The wrapper `div` sets `data-theme` to
+the active theme name, so all descendants inherit the correct values.
 
-    Theme.provider Theme.defaultTheme
-        [ viewHeader
-        , viewContent
-        , viewFooter
+    Theme.provider
+        [ Theme.config "light" Theme.light
+        , Theme.config "dark" Theme.dark
+        , Theme.config "ocean" Theme.ocean
         ]
+        "light"
+        [ viewHeader, viewContent, viewFooter ]
 -}
-provider : Theme -> List (Html.Html msg) -> Html.Html msg
-provider theme children =
+provider : List ThemeConfig -> String -> List (Html.Html msg) -> Html.Html msg
+provider configs activeTheme children =
     Html.div
-        [ Attr.style "color" theme.colors.fg
-        , Attr.style "background-color" theme.colors.bg
-        , Attr.style "font-family" theme.typography.family
-        , Attr.style "font-size" theme.typography.md
-        , Attr.style "line-height" theme.typography.lineHeightNormal
-        , Attr.style "--theme-bg" theme.colors.bg
-        , Attr.style "--theme-bg-subtle" theme.colors.bgSubtle
-        , Attr.style "--theme-bg-muted" theme.colors.bgMuted
-        , Attr.style "--theme-fg" theme.colors.fg
-        , Attr.style "--theme-fg-muted" theme.colors.fgMuted
-        , Attr.style "--theme-border" theme.colors.border
-        , Attr.style "--theme-border-hover" theme.colors.borderHover
-        , Attr.style "--theme-ring" theme.colors.ring
-        , Attr.style "--theme-primary" theme.colors.primary
-        , Attr.style "--theme-primary-fg" theme.colors.primaryFg
-        , Attr.style "--theme-primary-hover" theme.colors.primaryHover
-        , Attr.style "--theme-secondary" theme.colors.secondary
-        , Attr.style "--theme-secondary-fg" theme.colors.secondaryFg
-        , Attr.style "--theme-accent" theme.colors.accent
-        , Attr.style "--theme-accent-fg" theme.colors.accentFg
-        , Attr.style "--theme-success" theme.colors.success
-        , Attr.style "--theme-success-fg" theme.colors.successFg
-        , Attr.style "--theme-warning" theme.colors.warning
-        , Attr.style "--theme-warning-fg" theme.colors.warningFg
-        , Attr.style "--theme-danger" theme.colors.danger
-        , Attr.style "--theme-danger-fg" theme.colors.dangerFg
-        , Attr.style "--theme-neutral" theme.colors.neutral
-        , Attr.style "--theme-neutral-fg" theme.colors.neutralFg
-        , Attr.style "--theme-spacing-xs" theme.spacing.xs
-        , Attr.style "--theme-spacing-sm" theme.spacing.sm
-        , Attr.style "--theme-spacing-md" theme.spacing.md
-        , Attr.style "--theme-spacing-lg" theme.spacing.lg
-        , Attr.style "--theme-spacing-xl" theme.spacing.xl
-        , Attr.style "--theme-spacing-xxl" theme.spacing.xxl
-        , Attr.style "--theme-radius-none" theme.radii.none
-        , Attr.style "--theme-radius-sm" theme.radii.sm
-        , Attr.style "--theme-radius-md" theme.radii.md
-        , Attr.style "--theme-radius-lg" theme.radii.lg
-        , Attr.style "--theme-radius-xl" theme.radii.xl
-        , Attr.style "--theme-radius-full" theme.radii.full
-        , Attr.style "--theme-font-xs" theme.typography.xs
-        , Attr.style "--theme-font-sm" theme.typography.sm
-        , Attr.style "--theme-font-md" theme.typography.md
-        , Attr.style "--theme-font-lg" theme.typography.lg
-        , Attr.style "--theme-font-xl" theme.typography.xl
-        , Attr.style "--theme-font-xxl" theme.typography.xxl
-        , Attr.style "--theme-font-family" theme.typography.family
-        , Attr.style "--theme-font-family-mono" theme.typography.familyMono
-        , Attr.style "--theme-font-weight-normal" theme.typography.weightNormal
-        , Attr.style "--theme-font-weight-medium" theme.typography.weightMedium
-        , Attr.style "--theme-font-weight-semibold" theme.typography.weightSemibold
-        , Attr.style "--theme-font-weight-bold" theme.typography.weightBold
-        , Attr.style "--theme-line-height-tight" theme.typography.lineHeightTight
-        , Attr.style "--theme-line-height-normal" theme.typography.lineHeightNormal
-        , Attr.style "--theme-line-height-relaxed" theme.typography.lineHeightRelaxed
-        , Attr.style "--theme-shadow-none" theme.shadows.none
-        , Attr.style "--theme-shadow-sm" theme.shadows.sm
-        , Attr.style "--theme-shadow-md" theme.shadows.md
-        , Attr.style "--theme-shadow-lg" theme.shadows.lg
-        , Attr.style "--theme-shadow-xl" theme.shadows.xl
-        , Attr.style "--theme-border-none" theme.borders.none
-        , Attr.style "--theme-border-thin" theme.borders.thin
-        , Attr.style "--theme-border-normal" theme.borders.normal
-        , Attr.style "--theme-border-thick" theme.borders.thick
-        , Attr.style "--theme-transition-none" theme.transitions.none
-        , Attr.style "--theme-transition-fast" theme.transitions.fast
-        , Attr.style "--theme-transition-normal" theme.transitions.normal
-        , Attr.style "--theme-transition-slow" theme.transitions.slow
+        [ Attr.attribute "data-theme" activeTheme
+        , Attr.style "color" "var(--theme-fg)"
+        , Attr.style "background-color" "var(--theme-bg)"
+        , Attr.style "font-family" "var(--theme-font-family)"
+        , Attr.style "font-size" "var(--theme-font-md)"
+        , Attr.style "line-height" "var(--theme-line-height-normal)"
         ]
-        children
+        (styleTag configs :: children)
+
+
+{-| Generate a <style> element with all theme CSS custom properties. -}
+styleTag : List ThemeConfig -> Html.Html msg
+styleTag configs =
+    Html.node "style" [] [ Html.text (String.join "\n" (List.map themeToCSS configs)) ]
+
+
+{-| Convert a single ThemeConfig to a CSS rule string. -}
+themeToCSS : ThemeConfig -> String
+themeToCSS tc =
+    "[data-theme=\"" ++ tc.name ++ "\"] {\n" ++ themeDeclarations tc.theme ++ "\n}"
+
+
+{-| Generate all CSS custom property declarations for a theme. -}
+themeDeclarations : Theme -> String
+themeDeclarations theme =
+    String.join "\n"
+        [ decl "theme-bg" theme.colors.bg
+        , decl "theme-bg-subtle" theme.colors.bgSubtle
+        , decl "theme-bg-muted" theme.colors.bgMuted
+        , decl "theme-bg-hover" theme.colors.bgHover
+        , decl "theme-bg-active" theme.colors.bgActive
+        , decl "theme-fg" theme.colors.fg
+        , decl "theme-fg-muted" theme.colors.fgMuted
+        , decl "theme-border" theme.colors.border
+        , decl "theme-border-hover" theme.colors.borderHover
+        , decl "theme-ring" theme.colors.ring
+        , decl "theme-primary" theme.colors.primary
+        , decl "theme-primary-fg" theme.colors.primaryFg
+        , decl "theme-primary-hover" theme.colors.primaryHover
+        , decl "theme-primary-active" theme.colors.primaryActive
+        , decl "theme-primary-subtle" theme.colors.primarySubtle
+        , decl "theme-secondary" theme.colors.secondary
+        , decl "theme-secondary-fg" theme.colors.secondaryFg
+        , decl "theme-secondary-hover" theme.colors.secondaryHover
+        , decl "theme-secondary-active" theme.colors.secondaryActive
+        , decl "theme-secondary-subtle" theme.colors.secondarySubtle
+        , decl "theme-accent" theme.colors.accent
+        , decl "theme-accent-fg" theme.colors.accentFg
+        , decl "theme-accent-hover" theme.colors.accentHover
+        , decl "theme-accent-active" theme.colors.accentActive
+        , decl "theme-accent-subtle" theme.colors.accentSubtle
+        , decl "theme-success" theme.colors.success
+        , decl "theme-success-fg" theme.colors.successFg
+        , decl "theme-success-hover" theme.colors.successHover
+        , decl "theme-success-active" theme.colors.successActive
+        , decl "theme-success-subtle" theme.colors.successSubtle
+        , decl "theme-warning" theme.colors.warning
+        , decl "theme-warning-fg" theme.colors.warningFg
+        , decl "theme-warning-hover" theme.colors.warningHover
+        , decl "theme-warning-active" theme.colors.warningActive
+        , decl "theme-warning-subtle" theme.colors.warningSubtle
+        , decl "theme-danger" theme.colors.danger
+        , decl "theme-danger-fg" theme.colors.dangerFg
+        , decl "theme-danger-hover" theme.colors.dangerHover
+        , decl "theme-danger-active" theme.colors.dangerActive
+        , decl "theme-danger-subtle" theme.colors.dangerSubtle
+        , decl "theme-neutral" theme.colors.neutral
+        , decl "theme-neutral-fg" theme.colors.neutralFg
+        , decl "theme-neutral-hover" theme.colors.neutralHover
+        , decl "theme-neutral-active" theme.colors.neutralActive
+        , decl "theme-neutral-subtle" theme.colors.neutralSubtle
+        , decl "theme-spacing-xs" theme.spacing.xs
+        , decl "theme-spacing-sm" theme.spacing.sm
+        , decl "theme-spacing-md" theme.spacing.md
+        , decl "theme-spacing-lg" theme.spacing.lg
+        , decl "theme-spacing-xl" theme.spacing.xl
+        , decl "theme-spacing-xxl" theme.spacing.xxl
+        , decl "theme-radius-none" theme.radii.none
+        , decl "theme-radius-sm" theme.radii.sm
+        , decl "theme-radius-md" theme.radii.md
+        , decl "theme-radius-lg" theme.radii.lg
+        , decl "theme-radius-xl" theme.radii.xl
+        , decl "theme-radius-full" theme.radii.full
+        , decl "theme-font-xs" theme.typography.xs
+        , decl "theme-font-sm" theme.typography.sm
+        , decl "theme-font-md" theme.typography.md
+        , decl "theme-font-lg" theme.typography.lg
+        , decl "theme-font-xl" theme.typography.xl
+        , decl "theme-font-xxl" theme.typography.xxl
+        , decl "theme-font-family" theme.typography.family
+        , decl "theme-font-family-mono" theme.typography.familyMono
+        , decl "theme-font-weight-normal" theme.typography.weightNormal
+        , decl "theme-font-weight-medium" theme.typography.weightMedium
+        , decl "theme-font-weight-semibold" theme.typography.weightSemibold
+        , decl "theme-font-weight-bold" theme.typography.weightBold
+        , decl "theme-line-height-tight" theme.typography.lineHeightTight
+        , decl "theme-line-height-normal" theme.typography.lineHeightNormal
+        , decl "theme-line-height-relaxed" theme.typography.lineHeightRelaxed
+        , decl "theme-shadow-none" theme.shadows.none
+        , decl "theme-shadow-sm" theme.shadows.sm
+        , decl "theme-shadow-md" theme.shadows.md
+        , decl "theme-shadow-lg" theme.shadows.lg
+        , decl "theme-shadow-xl" theme.shadows.xl
+        , decl "theme-border-none" theme.borders.none
+        , decl "theme-border-thin" theme.borders.thin
+        , decl "theme-border-normal" theme.borders.normal
+        , decl "theme-border-thick" theme.borders.thick
+        , decl "theme-transition-none" theme.transitions.none
+        , decl "theme-transition-fast" theme.transitions.fast
+        , decl "theme-transition-normal" theme.transitions.normal
+        , decl "theme-transition-slow" theme.transitions.slow
+        ]
+
+
+{-| Format a single CSS custom property declaration. -}
+decl : String -> String -> String
+decl name val =
+    "  --" ++ name ++ ": " ++ val ++ ";"
 
 
 -- CSS CUSTOM PROPERTY HELPERS
@@ -210,11 +293,11 @@ cssVar name =
 
 {-| Look up the raw value of a theme token by its custom property name.
 Returns the token value from the theme record, or an empty string if the
-name is not recognized. This is useful for server-side rendering or
-generating static styles where CSS custom properties are not available.
+name is not recognized. Useful for server-side rendering or generating
+static styles where CSS custom properties are not available.
 
-    cssVarValue defaultTheme "primary" == "#3b82f6"
-    cssVarValue defaultTheme "spacing-md" == "0.75rem"
+    cssVarValue light "primary" == "#3b82f6"
+    cssVarValue light "spacing-md" == "0.75rem"
 -}
 cssVarValue : Theme -> String -> String
 cssVarValue theme name =
@@ -227,6 +310,12 @@ cssVarValue theme name =
 
         "bg-muted" ->
             theme.colors.bgMuted
+
+        "bg-hover" ->
+            theme.colors.bgHover
+
+        "bg-active" ->
+            theme.colors.bgActive
 
         "fg" ->
             theme.colors.fg
@@ -252,11 +341,26 @@ cssVarValue theme name =
         "primary-hover" ->
             theme.colors.primaryHover
 
+        "primary-active" ->
+            theme.colors.primaryActive
+
+        "primary-subtle" ->
+            theme.colors.primarySubtle
+
         "secondary" ->
             theme.colors.secondary
 
         "secondary-fg" ->
             theme.colors.secondaryFg
+
+        "secondary-hover" ->
+            theme.colors.secondaryHover
+
+        "secondary-active" ->
+            theme.colors.secondaryActive
+
+        "secondary-subtle" ->
+            theme.colors.secondarySubtle
 
         "accent" ->
             theme.colors.accent
@@ -264,11 +368,29 @@ cssVarValue theme name =
         "accent-fg" ->
             theme.colors.accentFg
 
+        "accent-hover" ->
+            theme.colors.accentHover
+
+        "accent-active" ->
+            theme.colors.accentActive
+
+        "accent-subtle" ->
+            theme.colors.accentSubtle
+
         "success" ->
             theme.colors.success
 
         "success-fg" ->
             theme.colors.successFg
+
+        "success-hover" ->
+            theme.colors.successHover
+
+        "success-active" ->
+            theme.colors.successActive
+
+        "success-subtle" ->
+            theme.colors.successSubtle
 
         "warning" ->
             theme.colors.warning
@@ -276,17 +398,44 @@ cssVarValue theme name =
         "warning-fg" ->
             theme.colors.warningFg
 
+        "warning-hover" ->
+            theme.colors.warningHover
+
+        "warning-active" ->
+            theme.colors.warningActive
+
+        "warning-subtle" ->
+            theme.colors.warningSubtle
+
         "danger" ->
             theme.colors.danger
 
         "danger-fg" ->
             theme.colors.dangerFg
 
+        "danger-hover" ->
+            theme.colors.dangerHover
+
+        "danger-active" ->
+            theme.colors.dangerActive
+
+        "danger-subtle" ->
+            theme.colors.dangerSubtle
+
         "neutral" ->
             theme.colors.neutral
 
         "neutral-fg" ->
             theme.colors.neutralFg
+
+        "neutral-hover" ->
+            theme.colors.neutralHover
+
+        "neutral-active" ->
+            theme.colors.neutralActive
+
+        "neutral-subtle" ->
+            theme.colors.neutralSubtle
 
         "spacing-xs" ->
             theme.spacing.xs

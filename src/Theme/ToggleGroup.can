@@ -9,7 +9,8 @@ module Theme.ToggleGroup exposing
     )
 
 {-| Themed toggle button group. Renders a set of mutually exclusive (or
-multi-select) toggle buttons in a connected horizontal strip.
+multi-select) toggle buttons in a connected horizontal strip. Styling
+uses CSS custom properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -33,10 +34,11 @@ multi-select) toggle buttons in a connected horizontal strip.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ITEM
@@ -220,45 +222,48 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed toggle group from a list of items.
+{-| Render a themed toggle group from a list of items. No Theme argument
+needed -- styling comes from the CSS cascade.
 
-    Theme.ToggleGroup.view theme
+    Theme.ToggleGroup.view
         [ ToggleGroup.item "left" "L" True
         , ToggleGroup.item "center" "C" False
         , ToggleGroup.item "right" "R" False
         ]
         [ ToggleGroup.outline, ToggleGroup.sm ]
 -}
-view : Theme -> List Item -> List (Attribute msg) -> Html.Html msg
-view theme items attrs =
+view : List Item -> List (Attribute msg) -> Html.Html msg
+view items attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
         padding =
-            paddingForSize config.size
+            Styles.paddingForSize config.size
 
         fontSize =
-            Recipe.sizeToFont config.size
+            Styles.fontForSize config.size
 
         borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.radiusForSize config.size
 
-        activeColor =
-            schemeColor theme config.colorScheme
+        accentVar =
+            Styles.schemeVar config.colorScheme
 
-        activeFg =
-            schemeFgColor theme config.colorScheme
+        accentFgVar =
+            Styles.schemeFgVar config.colorScheme
 
-        borderColor =
-            theme.colors.border
+        subtleVar =
+            Styles.schemeSubtleVar config.colorScheme
 
         itemCount =
             List.length items
     in
     Html.div
-        ([ Attr.style "display" "inline-flex"
-         , Attr.style "font-family" theme.typography.family
+        ([ Css.css
+            [ Css.property "display" "inline-flex"
+            , Css.property "font-family" "var(--theme-font-family)"
+            ]
          , Attr.attribute "role" "group"
          , Attr.attribute "aria-label" "Toggle group"
          ]
@@ -289,38 +294,43 @@ view theme items attrs =
                         radiusTL ++ " " ++ radiusTR ++ " " ++ radiusBR ++ " " ++ radiusBL
 
                     bgColor =
-                        if toggleItem.isActive then
-                            activeColorForVisual theme config.colorScheme config.visual
-                        else
-                            "transparent"
+                        activeColorForVisual config.visual accentVar subtleVar toggleItem.isActive
 
                     textColor =
-                        if toggleItem.isActive then
-                            activeFgForVisual theme config.colorScheme config.visual
-                        else
-                            theme.colors.fg
+                        activeFgForVisual config.visual accentVar accentFgVar toggleItem.isActive
 
                     marginLeft =
                         if isFirst then
                             "0"
                         else
-                            "-" ++ theme.borders.thin
+                            "-1px"
                 in
                 Html.button
-                    [ Attr.style "padding" padding
-                    , Attr.style "font-size" fontSize
-                    , Attr.style "font-family" "inherit"
-                    , Attr.style "font-weight" theme.typography.weightMedium
-                    , Attr.style "line-height" theme.typography.lineHeightTight
-                    , Attr.style "border" (theme.borders.thin ++ " solid " ++ borderColor)
-                    , Attr.style "border-radius" itemRadius
-                    , Attr.style "background-color" bgColor
-                    , Attr.style "color" textColor
-                    , Attr.style "cursor" "pointer"
-                    , Attr.style "margin-left" marginLeft
-                    , Attr.style "position" "relative"
-                    , Attr.style "transition" theme.transitions.fast
-                    , Attr.style "white-space" "nowrap"
+                    [ Css.css
+                        [ Css.property "padding" padding
+                        , Css.property "font-size" fontSize
+                        , Css.property "font-family" "inherit"
+                        , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                        , Css.property "line-height" "var(--theme-line-height-tight)"
+                        , Css.property "border" "1px solid var(--theme-border)"
+                        , Css.property "border-radius" itemRadius
+                        , Css.property "background-color" bgColor
+                        , Css.property "color" textColor
+                        , Css.property "cursor" "pointer"
+                        , Css.property "margin-left" marginLeft
+                        , Css.property "position" "relative"
+                        , Css.property "transition" "var(--theme-transition-fast)"
+                        , Css.property "white-space" "nowrap"
+                        , Css.hover
+                            [ Css.property "background-color" ("var(--" ++ subtleVar ++ ")") ]
+                        , Css.active
+                            [ Css.property "transform" "scale(0.98)" ]
+                        , Css.focusVisible
+                            [ Css.property "outline" "2px solid var(--theme-ring)"
+                            , Css.property "outline-offset" "2px"
+                            , Css.property "z-index" "1"
+                            ]
+                        ]
                     , Attr.attribute "aria-pressed" (boolStr toggleItem.isActive)
                     , Attr.attribute "data-value" toggleItem.value
                     ]
@@ -333,70 +343,42 @@ view theme items attrs =
 -- INTERNAL HELPERS
 
 
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs -> "0.125rem 0.375rem"
-        Recipe.Sm -> "0.25rem 0.625rem"
-        Recipe.Md -> "0.5rem 1rem"
-        Recipe.Lg -> "0.625rem 1.25rem"
-        Recipe.Xl -> "0.75rem 1.5rem"
+activeColorForVisual : Recipe.Visual -> String -> String -> Bool -> String
+activeColorForVisual visual accentVar subtleVar isActive =
+    if not isActive then
+        "transparent"
+    else
+        case visual of
+            Recipe.Solid ->
+                "var(--" ++ accentVar ++ ")"
+
+            Recipe.Outline ->
+                "var(--" ++ subtleVar ++ ")"
+
+            Recipe.Ghost ->
+                "transparent"
+
+            Recipe.Subtle ->
+                "var(--" ++ subtleVar ++ ")"
 
 
-activeColorForVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
-activeColorForVisual theme scheme visual =
-    case visual of
-        Recipe.Solid ->
-            schemeColor theme scheme
+activeFgForVisual : Recipe.Visual -> String -> String -> Bool -> String
+activeFgForVisual visual accentVar accentFgVar isActive =
+    if not isActive then
+        "var(--theme-fg)"
+    else
+        case visual of
+            Recipe.Solid ->
+                "var(--" ++ accentFgVar ++ ")"
 
-        Recipe.Outline ->
-            schemeColor theme scheme ++ "1a"
+            Recipe.Outline ->
+                "var(--" ++ accentVar ++ ")"
 
-        Recipe.Ghost ->
-            "transparent"
+            Recipe.Ghost ->
+                "var(--" ++ accentVar ++ ")"
 
-        Recipe.Subtle ->
-            schemeColor theme scheme ++ "1a"
-
-
-activeFgForVisual : Theme -> Recipe.ColorScheme -> Recipe.Visual -> String
-activeFgForVisual theme scheme visual =
-    case visual of
-        Recipe.Solid ->
-            schemeFgColor theme scheme
-
-        Recipe.Outline ->
-            schemeColor theme scheme
-
-        Recipe.Ghost ->
-            schemeColor theme scheme
-
-        Recipe.Subtle ->
-            schemeColor theme scheme
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primary
-        Recipe.Secondary -> theme.colors.secondary
-        Recipe.Accent -> theme.colors.accent
-        Recipe.Neutral -> theme.colors.neutral
-        Recipe.Success -> theme.colors.success
-        Recipe.Warning -> theme.colors.warning
-        Recipe.Danger -> theme.colors.danger
-
-
-schemeFgColor : Theme -> Recipe.ColorScheme -> String
-schemeFgColor theme scheme =
-    case scheme of
-        Recipe.Primary -> theme.colors.primaryFg
-        Recipe.Secondary -> theme.colors.secondaryFg
-        Recipe.Accent -> theme.colors.accentFg
-        Recipe.Neutral -> theme.colors.neutralFg
-        Recipe.Success -> theme.colors.successFg
-        Recipe.Warning -> theme.colors.warningFg
-        Recipe.Danger -> theme.colors.dangerFg
+            Recipe.Subtle ->
+                "var(--" ++ accentVar ++ ")"
 
 
 boolStr : Bool -> String

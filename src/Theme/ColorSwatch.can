@@ -8,7 +8,8 @@ module Theme.ColorSwatch exposing
 
 {-| Themed color swatch component. Renders a small colored rectangle or
 circle displaying a specific color value, with a checkerboard background
-for transparency indication.
+for transparency indication. Styling comes from CSS custom properties --
+no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -26,10 +27,11 @@ for transparency indication.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -136,14 +138,14 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color swatch. Takes a theme, the color value as a CSS
-color string, and a list of attributes.
+{-| Render a themed color swatch. Takes the color value as a CSS color
+string and a list of attributes.
 
-    Theme.ColorSwatch.view theme "#3b82f6" []
-    Theme.ColorSwatch.view theme "rgba(59, 130, 246, 0.5)" [ ColorSwatch.lg ]
+    Theme.ColorSwatch.view "#3b82f6" []
+    Theme.ColorSwatch.view "rgba(59, 130, 246, 0.5)" [ ColorSwatch.lg ]
 -}
-view : Theme -> String -> List (Attribute msg) -> Html.Html msg
-view theme color attrs =
+view : String -> List (Attribute msg) -> Html.Html msg
+view color attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -154,43 +156,49 @@ view theme color attrs =
         borderRadius =
             case config.shape of
                 Rounded ->
-                    Recipe.sizeToRadius config.size
+                    Styles.radiusForSize config.size
 
                 Square ->
                     "0"
 
         borderStyle =
             if config.isBordered then
-                theme.borders.thin ++ " solid " ++ theme.colors.border
+                "1px solid var(--theme-border)"
             else
                 "none"
     in
     Html.div
-        ([ Attr.style "position" "relative"
-         , Attr.style "display" "inline-block"
-         , Attr.style "width" swatchSize
-         , Attr.style "height" swatchSize
-         , Attr.style "border-radius" borderRadius
-         , Attr.style "border" borderStyle
-         , Attr.style "overflow" "hidden"
-         , Attr.style "flex-shrink" "0"
+        ([ Css.css
+            [ Css.property "position" "relative"
+            , Css.property "display" "inline-block"
+            , Css.property "width" swatchSize
+            , Css.property "height" swatchSize
+            , Css.property "border-radius" borderRadius
+            , Css.property "border" borderStyle
+            , Css.property "overflow" "hidden"
+            , Css.property "flex-shrink" "0"
+            ]
          , Attr.attribute "role" "img"
          , Attr.attribute "aria-label" ("Color swatch: " ++ color)
          ]
             ++ config.htmlAttrs
         )
         [ Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "inset" "0"
-            , Attr.style "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
-            , Attr.style "background-size" "8px 8px"
-            , Attr.style "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "inset" "0"
+                , Css.property "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
+                , Css.property "background-size" "8px 8px"
+                , Css.property "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
+                ]
             ]
             []
         , Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "inset" "0"
-            , Attr.style "background-color" color
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "inset" "0"
+                , Css.property "background-color" color
+                ]
             ]
             []
         ]

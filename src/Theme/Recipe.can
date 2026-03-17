@@ -2,15 +2,23 @@ module Theme.Recipe exposing
     ( Size(..), Visual(..), ColorScheme(..)
     , sizeClass, visualClass, colorSchemeClass
     , sizeToSpacing, sizeToFont, sizeToRadius
+    , label, link, separator, visuallyHidden, breadcrumb
+    , avatar, meter, progress, toolbar
     )
 
-{-| Shared variant types and mapping functions used across themed
-components.
+{-| Shared variant types, mapping functions, and CSS recipes used across
+themed components.
 
 Every themed component accepts a `Size`, `Visual` style, and
 `ColorScheme`. This module provides the canonical types and converts
 them to CSS class names or CSS custom property references so that
 individual component modules stay focused on structure.
+
+Components that were removed from the styled component set are available
+as CSS recipe functions. These return `Css.Style` lists that can be
+applied directly via `Css.css`:
+
+    Html.label [ Css.css Theme.Recipe.label ] [ Html.text "Email" ]
 
 # Types
 @docs Size, Visual, ColorScheme
@@ -20,8 +28,14 @@ individual component modules stay focused on structure.
 
 # Token Mapping
 @docs sizeToSpacing, sizeToFont, sizeToRadius
+
+# CSS Recipes
+@docs label, link, separator, visuallyHidden, breadcrumb
+@docs avatar, meter, progress, toolbar
 -}
 
+import Css
+import Css.Value as V
 import Theme
 
 
@@ -209,3 +223,197 @@ sizeToRadius size =
 
         Xl ->
             Theme.cssVar "radius-xl"
+
+
+-- CSS RECIPES
+
+
+{-| Form label recipe. Renders with muted foreground and medium weight.
+
+    Html.label [ Css.css Theme.Recipe.label ] [ Html.text "Email" ]
+-}
+label : List Css.Style
+label =
+    [ Css.display V.block
+    , Css.fontSize (V.varValue "theme-font-sm")
+    , Css.fontWeight (V.varValue "theme-font-weight-medium")
+    , Css.color (V.varValue "theme-fg")
+    , Css.lineHeight (V.varValue "theme-line-height-normal")
+    , Css.marginBottom (V.varValue "theme-spacing-xs")
+    ]
+
+
+{-| Anchor link recipe. Uses primary color with hover underline.
+
+    Html.a [ Attr.href "/about", Css.css Theme.Recipe.link ] [ Html.text "About" ]
+-}
+link : List Css.Style
+link =
+    [ Css.color (V.varValue "theme-primary")
+    , Css.textDecoration V.none
+    , Css.cursor V.pointer
+    , Css.property "transition" "var(--theme-transition-fast)"
+    , Css.hover
+        [ Css.textDecoration V.underline
+        , Css.color (V.varValue "theme-primary-hover")
+        ]
+    , Css.focusVisible
+        [ Css.outline (V.px 2) V.solid (V.varValue "theme-ring")
+        , Css.outlineOffset (V.px 2)
+        ]
+    ]
+
+
+{-| Horizontal separator recipe. A thin line using the border color.
+
+    Html.hr [ Css.css Theme.Recipe.separator ] []
+-}
+separator : List Css.Style
+separator =
+    [ Css.property "border" "none"
+    , Css.borderTop (V.px 1) V.solid (V.varValue "theme-border")
+    , Css.margin2 (V.varValue "theme-spacing-md") V.zero
+    , Css.width (V.pct 100)
+    ]
+
+
+{-| Visually hidden recipe. Content is accessible to screen readers but
+not visible on screen.
+
+    Html.span [ Css.css Theme.Recipe.visuallyHidden ] [ Html.text "Loading" ]
+-}
+visuallyHidden : List Css.Style
+visuallyHidden =
+    [ Css.position V.absolute
+    , Css.width (V.px 1)
+    , Css.height (V.px 1)
+    , Css.padding V.zero
+    , Css.property "margin" "-1px"
+    , Css.overflow V.hidden
+    , Css.property "clip" "rect(0, 0, 0, 0)"
+    , Css.whiteSpace V.nowrap
+    , Css.borderWidth V.zero
+    ]
+
+
+{-| Breadcrumb container recipe. Lays out items horizontally with
+separator styling.
+
+    Html.nav [ Css.css Theme.Recipe.breadcrumb ]
+        [ Html.a [] [ Html.text "Home" ]
+        , Html.span [] [ Html.text "/" ]
+        , Html.span [] [ Html.text "Current" ]
+        ]
+-}
+breadcrumb : List Css.Style
+breadcrumb =
+    [ Css.display V.flex_
+    , Css.alignItems V.center
+    , Css.gap (V.varValue "theme-spacing-sm")
+    , Css.fontSize (V.varValue "theme-font-sm")
+    , Css.color (V.varValue "theme-fg-muted")
+    ]
+
+
+{-| Avatar recipe for a circular container with centered content.
+Apply to a `div` and set width/height as needed.
+
+    Html.div
+        [ Css.css (Theme.Recipe.avatar "2.5rem")
+        ]
+        [ Html.text "JD" ]
+-}
+avatar : String -> List Css.Style
+avatar size =
+    [ Css.display V.inlineFlex
+    , Css.alignItems V.center
+    , Css.justifyContent V.center
+    , Css.property "width" size
+    , Css.property "height" size
+    , Css.borderRadius (V.varValue "theme-radius-full")
+    , Css.backgroundColor (V.varValue "theme-bg-muted")
+    , Css.color (V.varValue "theme-fg-muted")
+    , Css.fontSize (V.em 0.875)
+    , Css.fontWeight (V.varValue "theme-font-weight-medium")
+    , Css.overflow V.hidden
+    , Css.flexShrink (V.num 0)
+    ]
+
+
+{-| Meter/gauge recipe. A horizontal bar showing a value within a range.
+
+    Html.div [ Css.css (Theme.Recipe.meter 0.75) ] []
+-}
+meter : Float -> List Css.Style
+meter pct =
+    [ Css.width (V.pct 100)
+    , Css.height (V.rem 0.5)
+    , Css.backgroundColor (V.varValue "theme-bg-muted")
+    , Css.borderRadius (V.varValue "theme-radius-full")
+    , Css.overflow V.hidden
+    , Css.position V.relative
+    , Css.after
+        [ Css.content_ ""
+        , Css.position V.absolute
+        , Css.top V.zero
+        , Css.left V.zero
+        , Css.height (V.pct 100)
+        , Css.width (V.pct (pct * 100))
+        , Css.backgroundColor (V.varValue "theme-primary")
+        , Css.borderRadius (V.varValue "theme-radius-full")
+        , Css.property "transition" "var(--theme-transition-normal)"
+        ]
+    ]
+
+
+{-| Progress bar recipe. Indeterminate or determinate progress indicator.
+
+    Html.div [ Css.css (Theme.Recipe.progress (Just 0.5)) ] []
+-}
+progress : Maybe Float -> List Css.Style
+progress value =
+    let
+        widthStyle =
+            case value of
+                Just pct ->
+                    Css.width (V.pct (pct * 100))
+
+                Nothing ->
+                    Css.property "animation" "theme-progress-indeterminate 1.5s ease-in-out infinite"
+    in
+    [ Css.width (V.pct 100)
+    , Css.height (V.rem 0.25)
+    , Css.backgroundColor (V.varValue "theme-bg-muted")
+    , Css.borderRadius (V.varValue "theme-radius-full")
+    , Css.overflow V.hidden
+    , Css.position V.relative
+    , Css.after
+        [ Css.content_ ""
+        , Css.position V.absolute
+        , Css.top V.zero
+        , Css.left V.zero
+        , Css.height (V.pct 100)
+        , widthStyle
+        , Css.backgroundColor (V.varValue "theme-primary")
+        , Css.borderRadius (V.varValue "theme-radius-full")
+        , Css.property "transition" "var(--theme-transition-normal)"
+        ]
+    ]
+
+
+{-| Toolbar container recipe. Horizontal flex container with spacing and
+border, suitable for grouping action buttons.
+
+    Html.div [ Css.css Theme.Recipe.toolbar ]
+        [ button1, button2, button3 ]
+-}
+toolbar : List Css.Style
+toolbar =
+    [ Css.display V.flex_
+    , Css.alignItems V.center
+    , Css.gap (V.varValue "theme-spacing-xs")
+    , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+    , Css.border (V.px 1) V.solid (V.varValue "theme-border")
+    , Css.borderRadius (V.varValue "theme-radius-md")
+    , Css.backgroundColor (V.varValue "theme-bg")
+    ]

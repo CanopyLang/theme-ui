@@ -11,6 +11,9 @@ Renders vertically stacked expandable sections with themed borders,
 colors, and typography. Section headers use the primary color on hover
 and expanded sections show a left-side accent border.
 
+Styling is applied via `Css.css` with CSS custom properties set by the
+theme provider. No Theme record is needed.
+
 # View
 @docs view
 
@@ -18,10 +21,12 @@ and expanded sections show a left-side accent border.
 @docs Attribute, section, single, multiple, expanded
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Accordion as Accordion
 
 
@@ -85,10 +90,11 @@ expanded keys =
 -- VIEW
 
 
-{-| Render a themed accordion. Takes a theme, unique id, message
-wrapper, configuration attributes, and component state. -}
-view : Theme -> String -> (Accordion.Msg -> msg) -> List (Attribute msg) -> Accordion.State -> Html.Html msg
-view theme id toMsg attrs state =
+{-| Render a themed accordion. Takes a unique id, message wrapper,
+configuration attributes, and component state. No Theme argument
+needed -- styling comes from the CSS cascade. -}
+view : String -> (Accordion.Msg -> msg) -> List (Attribute msg) -> Accordion.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -98,8 +104,8 @@ view theme id toMsg attrs state =
                 ++ [ Accordion.simpleOnMsg toMsg
                    , collapseAttr config.collapseMode
                    , Accordion.simpleExpanded config.expanded
-                   , Accordion.simpleRenderContainer (themedContainer theme)
-                   , Accordion.simpleRenderSection (themedSection theme)
+                   , Accordion.simpleRenderContainer themedContainer
+                   , Accordion.simpleRenderSection themedSection
                    ]
     in
     Accordion.simple id simpleAttrs state
@@ -118,58 +124,71 @@ collapseAttr mode =
 -- STYLES
 
 
-themedContainer : Theme -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
-themedContainer theme htmlAttrs children =
-    let
-        styles =
-            [ Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" theme.typography.md
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "overflow" "hidden"
-            ]
-    in
-    Html.div (htmlAttrs ++ styles) children
+themedContainer : List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+themedContainer htmlAttrs children =
+    Html.div
+        (htmlAttrs
+            ++ [ Css.css
+                    [ Css.property "font-family" "var(--theme-font-family)"
+                    , Css.fontSize (V.varValue "theme-font-md")
+                    , Css.color (V.varValue "theme-fg")
+                    , Css.property "border" "1px solid var(--theme-border)"
+                    , Css.borderRadius (V.varValue "theme-radius-md")
+                    , Css.overflow V.hidden
+                    ]
+               ]
+        )
+        children
 
 
-themedSection : Theme -> Accordion.Section -> { isExpanded : Bool } -> { header : List (Html.Attribute msg) -> Html.Html msg, panel : List (Html.Attribute msg) -> Html.Html msg } -> Html.Html msg
-themedSection theme sec status parts =
+themedSection : Accordion.Section -> { isExpanded : Bool } -> { header : List (Html.Attribute msg) -> Html.Html msg, panel : List (Html.Attribute msg) -> Html.Html msg } -> Html.Html msg
+themedSection sec status parts =
     let
         borderStyle =
             if status.isExpanded then
-                [ Attr.style "border-left" ("3px solid " ++ theme.colors.primary) ]
+                Css.property "border-left" "3px solid var(--theme-primary)"
             else
-                [ Attr.style "border-left" "3px solid transparent" ]
+                Css.property "border-left" "3px solid transparent"
 
         sectionStyles =
-            [ Attr.style "border-bottom" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "transition" theme.transitions.fast
+            [ Css.property "border-bottom" "1px solid var(--theme-border)"
+            , Css.property "transition" "var(--theme-transition-fast)"
+            , borderStyle
             ]
 
         headerStyles =
-            [ Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "width" "100%"
-            , Attr.style "padding" (theme.spacing.md ++ " " ++ theme.spacing.lg)
-            , Attr.style "background" (if status.isExpanded then theme.colors.bgSubtle else theme.colors.bg)
-            , Attr.style "border" "none"
-            , Attr.style "cursor" "pointer"
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" "inherit"
-            , Attr.style "font-weight" theme.typography.weightMedium
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "text-align" "left"
-            , Attr.style "transition" theme.transitions.fast
+            [ Css.css
+                ([ Css.display V.flex_
+                 , Css.alignItems V.center
+                 , Css.width (V.pct 100)
+                 , Css.property "padding" "var(--theme-spacing-md) var(--theme-spacing-lg)"
+                 , Css.property "background" (if status.isExpanded then "var(--theme-bg-subtle)" else "var(--theme-bg)")
+                 , Css.property "border" "none"
+                 , Css.cursor V.pointer
+                 , Css.property "font-family" "inherit"
+                 , Css.property "font-size" "inherit"
+                 , Css.fontWeight (V.varValue "theme-font-weight-medium")
+                 , Css.color (V.varValue "theme-fg")
+                 , Css.textAlign V.left_
+                 , Css.property "transition" "var(--theme-transition-fast)"
+                 , Css.hover
+                    [ Css.property "background" "var(--theme-bg-subtle)" ]
+                 , Css.focusVisible
+                    [ Css.property "outline" "2px solid var(--theme-ring)"
+                    , Css.property "outline-offset" "2px"
+                    ]
+                 ])
             ]
 
         panelStyles =
-            [ Attr.style "padding" (theme.spacing.md ++ " " ++ theme.spacing.lg)
-            , Attr.style "background" theme.colors.bg
-            , Attr.style "color" theme.colors.fg
+            [ Css.css
+                [ Css.property "padding" "var(--theme-spacing-md) var(--theme-spacing-lg)"
+                , Css.property "background" "var(--theme-bg)"
+                , Css.color (V.varValue "theme-fg")
+                ]
             ]
     in
-    Html.div (sectionStyles ++ borderStyle)
+    Html.div [ Css.css sectionStyles ]
         [ parts.header headerStyles
         , parts.panel panelStyles
         ]

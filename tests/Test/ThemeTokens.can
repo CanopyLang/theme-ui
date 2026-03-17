@@ -52,16 +52,16 @@ main =
                 Expect.equal Tokens.defaultBorderScale.none "0"
             ]
         , describe "cssVarValue"
-            [ test "looks up primary from defaultTheme" <| \_ ->
-                Expect.equal (Theme.cssVarValue Theme.defaultTheme "primary") "#3b82f6"
-            , test "looks up spacing-md from defaultTheme" <| \_ ->
-                Expect.equal (Theme.cssVarValue Theme.defaultTheme "spacing-md") "0.75rem"
+            [ test "looks up primary from light" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.light "primary") "#3b82f6"
+            , test "looks up spacing-md from light" <| \_ ->
+                Expect.equal (Theme.cssVarValue Theme.light "spacing-md") "0.75rem"
             , test "unknown key returns empty string" <| \_ ->
-                Expect.equal (Theme.cssVarValue Theme.defaultTheme "nonexistent") ""
+                Expect.equal (Theme.cssVarValue Theme.light "nonexistent") ""
             , test "looks up border-thin" <| \_ ->
-                Expect.equal (Theme.cssVarValue Theme.defaultTheme "border-thin") "1px"
+                Expect.equal (Theme.cssVarValue Theme.light "border-thin") "1px"
             , test "looks up shadow-none" <| \_ ->
-                Expect.equal (Theme.cssVarValue Theme.defaultTheme "shadow-none") "none"
+                Expect.equal (Theme.cssVarValue Theme.light "shadow-none") "none"
             ]
         , describe "cssVar"
             [ test "wraps name in var() notation" <| \_ ->
@@ -69,10 +69,10 @@ main =
             , test "wraps spacing-md in var() notation" <| \_ ->
                 Expect.equal (Theme.cssVar "spacing-md") "var(--theme-spacing-md)"
             ]
-        , describe "defaultDarkTheme"
+        , describe "dark"
             [ test "dark bg is near-black" <| \_ ->
-                Expect.equal Theme.defaultDarkTheme.colors.bg "#0a0a0a"
+                Expect.equal Theme.dark.colors.bg "#0a0a0a"
             , test "dark fg is near-white" <| \_ ->
-                Expect.equal Theme.defaultDarkTheme.colors.fg "#fafafa"
+                Expect.equal Theme.dark.colors.fg "#fafafa"
             ]
         ]

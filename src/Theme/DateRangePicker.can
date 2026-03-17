@@ -7,8 +7,8 @@ module Theme.DateRangePicker exposing
     )
 
 {-| Themed date range picker. Renders a pair of date inputs with a
-connecting separator and optional calendar dropdown for selecting a
-start and end date.
+connecting separator for selecting a start and end date. Styling comes
+from CSS custom properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -26,10 +26,11 @@ start and end date.
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -185,38 +186,37 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed date range picker. Takes a theme, the start date string,
+{-| Render a themed date range picker. Takes the start date string,
 the end date string, and a list of attributes.
 
-    Theme.DateRangePicker.view theme "2026-03-01" "2026-03-14"
+    Theme.DateRangePicker.view "2026-03-01" "2026-03-14"
         [ Theme.DateRangePicker.label "Trip dates"
         , Theme.DateRangePicker.required
         ]
 -}
-view : Theme -> String -> String -> List (Attribute msg) -> Html.Html msg
-view theme startValue endValue attrs =
+view : String -> String -> List (Attribute msg) -> Html.Html msg
+view startValue endValue attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        padding =
-            paddingForSize config.size
+        focusColor =
+            Styles.schemeVar config.colorScheme
 
         fontSize =
-            Recipe.sizeToFont config.size
-
-        borderRadius =
-            Recipe.sizeToRadius config.size
+            Styles.fontForSize config.size
 
         labelElement =
             case config.labelText of
                 Just text ->
                     [ Html.label
-                        [ Attr.style "display" "block"
-                        , Attr.style "margin-bottom" theme.spacing.xs
-                        , Attr.style "font-size" fontSize
-                        , Attr.style "font-weight" theme.typography.weightMedium
-                        , Attr.style "color" theme.colors.fg
+                        [ Css.css
+                            [ Css.property "display" "block"
+                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+                            , Css.property "font-size" fontSize
+                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                            , Css.property "color" "var(--theme-fg)"
+                            ]
                         ]
                         [ Html.text text ]
                     ]
@@ -225,24 +225,15 @@ view theme startValue endValue attrs =
                     []
 
         inputStyles =
-            [ Attr.style "padding" padding
-            , Attr.style "font-size" fontSize
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "line-height" theme.typography.lineHeightNormal
-            , Attr.style "color" theme.colors.fg
-            , Attr.style "background-color" theme.colors.bg
-            , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-            , Attr.style "border-radius" borderRadius
-            , Attr.style "outline" "none"
-            , Attr.style "transition" theme.transitions.fast
-            , Attr.style "flex" "1"
-            , Attr.style "min-width" "0"
-            , Attr.style "box-sizing" "border-box"
-            , Attr.style "opacity"
-                (if config.isDisabled then "0.5" else "1")
-            , Attr.style "cursor"
-                (if config.isDisabled then "not-allowed" else "text")
-            ]
+            Styles.inputBase config.size
+                ++ [ Css.property "flex" "1"
+                   , Css.property "min-width" "0"
+                   , Css.property "width" "auto"
+                   , Css.focusVisible
+                        [ Css.property "outline" ("2px solid var(--" ++ focusColor ++ ")")
+                        , Css.property "outline-offset" "2px"
+                        ]
+                   ]
 
         startInput =
             Html.input
@@ -250,10 +241,10 @@ view theme startValue endValue attrs =
                  , Attr.value startValue
                  , Attr.placeholder config.placeholderText
                  , Attr.disabled config.isDisabled
+                 , Css.css inputStyles
                  , Attr.attribute "aria-label" "Start date"
                  , Attr.attribute "aria-required" (boolStr config.isRequired)
                  ]
-                    ++ inputStyles
                 )
                 []
 
@@ -263,35 +254,41 @@ view theme startValue endValue attrs =
                  , Attr.value endValue
                  , Attr.placeholder config.placeholderText
                  , Attr.disabled config.isDisabled
+                 , Css.css inputStyles
                  , Attr.attribute "aria-label" "End date"
                  , Attr.attribute "aria-required" (boolStr config.isRequired)
                  ]
-                    ++ inputStyles
                 )
                 []
 
         separator =
             Html.span
-                [ Attr.style "display" "flex"
-                , Attr.style "align-items" "center"
-                , Attr.style "padding" ("0 " ++ theme.spacing.xs)
-                , Attr.style "color" theme.colors.fgMuted
-                , Attr.style "font-size" fontSize
+                [ Css.css
+                    [ Css.property "display" "flex"
+                    , Css.property "align-items" "center"
+                    , Css.property "padding" "0 var(--theme-spacing-xs)"
+                    , Css.property "color" "var(--theme-fg-muted)"
+                    , Css.property "font-size" fontSize
+                    ]
                 , Attr.attribute "aria-hidden" "true"
                 ]
                 [ Html.text "\u{2013}" ]
     in
     Html.div
-        ([ Attr.style "display" "flex"
-         , Attr.style "flex-direction" "column"
-         , Attr.style "font-family" theme.typography.family
+        ([ Css.css
+            [ Css.property "display" "flex"
+            , Css.property "flex-direction" "column"
+            , Css.property "font-family" "var(--theme-font-family)"
+            ]
          ]
             ++ config.htmlAttrs
         )
         (labelElement
             ++ [ Html.div
-                    [ Attr.style "display" "flex"
-                    , Attr.style "align-items" "center"
+                    [ Css.css
+                        [ Css.property "display" "flex"
+                        , Css.property "align-items" "center"
+                        ]
                     , Attr.attribute "role" "group"
                     , Attr.attribute "aria-label" "Date range"
                     ]
@@ -301,25 +298,6 @@ view theme startValue endValue attrs =
 
 
 -- INTERNAL HELPERS
-
-
-paddingForSize : Recipe.Size -> String
-paddingForSize size =
-    case size of
-        Recipe.Xs ->
-            "0.125rem 0.375rem"
-
-        Recipe.Sm ->
-            "0.25rem 0.625rem"
-
-        Recipe.Md ->
-            "0.5rem 0.75rem"
-
-        Recipe.Lg ->
-            "0.625rem 1rem"
-
-        Recipe.Xl ->
-            "0.75rem 1.25rem"
 
 
 boolStr : Bool -> String

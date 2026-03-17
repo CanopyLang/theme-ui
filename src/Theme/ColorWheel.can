@@ -6,7 +6,8 @@ module Theme.ColorWheel exposing
     )
 
 {-| Themed color wheel component. Renders a circular hue ring with a
-draggable thumb for selecting a hue angle (0-360 degrees).
+draggable thumb for selecting a hue angle (0-360 degrees). Styling comes
+from CSS custom properties -- no Theme record needed.
 
 # View
 @docs Attribute, view
@@ -21,10 +22,11 @@ draggable thumb for selecting a hue angle (0-360 degrees).
 @docs htmlAttributes
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 
 
 -- ATTRIBUTE
@@ -118,13 +120,13 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color wheel. Takes a theme, the currently selected
-hue angle (0-360), and a list of attributes.
+{-| Render a themed color wheel. Takes the currently selected hue angle
+(0-360) and a list of attributes.
 
-    Theme.ColorWheel.view theme 217 []
+    Theme.ColorWheel.view 217 []
 -}
-view : Theme -> Int -> List (Attribute msg) -> Html.Html msg
-view theme hue attrs =
+view : Int -> List (Attribute msg) -> Html.Html msg
+view hue attrs =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -163,17 +165,23 @@ view theme hue attrs =
             "conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
     in
     Html.div
-        ([ Attr.style "position" "relative"
-         , Attr.style "width" wheelSize
-         , Attr.style "height" wheelSize
-         , Attr.style "border-radius" "50%"
-         , Attr.style "background" hueStops
-         , Attr.style "cursor"
-            (if config.isDisabled then "not-allowed" else "pointer")
-         , Attr.style "opacity"
-            (if config.isDisabled then "0.5" else "1")
-         , Attr.style "user-select" "none"
-         , Attr.style "touch-action" "none"
+        ([ Css.css
+            ([ Css.property "position" "relative"
+             , Css.property "width" wheelSize
+             , Css.property "height" wheelSize
+             , Css.property "border-radius" "50%"
+             , Css.property "background" hueStops
+             , Css.property "cursor"
+                (if config.isDisabled then "not-allowed" else "pointer")
+             , Css.property "user-select" "none"
+             , Css.property "touch-action" "none"
+             , Css.focusVisible
+                [ Css.property "outline" "2px solid var(--theme-ring)"
+                , Css.property "outline-offset" "2px"
+                ]
+             ]
+                ++ Styles.disabledStyle
+            )
          , Attr.attribute "role" "slider"
          , Attr.attribute "aria-label" "Color wheel"
          , Attr.attribute "aria-valuemin" "0"
@@ -184,28 +192,32 @@ view theme hue attrs =
             ++ config.htmlAttrs
         )
         [ Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "top" "50%"
-            , Attr.style "left" "50%"
-            , Attr.style "transform" "translate(-50%, -50%)"
-            , Attr.style "width" innerSizeStr
-            , Attr.style "height" innerSizeStr
-            , Attr.style "border-radius" "50%"
-            , Attr.style "background-color" theme.colors.bg
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "top" "50%"
+                , Css.property "left" "50%"
+                , Css.property "transform" "translate(-50%, -50%)"
+                , Css.property "width" innerSizeStr
+                , Css.property "height" innerSizeStr
+                , Css.property "border-radius" "50%"
+                , Css.property "background-color" "var(--theme-bg)"
+                ]
             ]
             []
         , Html.div
-            [ Attr.style "position" "absolute"
-            , Attr.style "left" (String.fromFloat thumbX ++ "px")
-            , Attr.style "top" (String.fromFloat thumbY ++ "px")
-            , Attr.style "width" thumbSize
-            , Attr.style "height" thumbSize
-            , Attr.style "border-radius" "50%"
-            , Attr.style "border" "2px solid white"
-            , Attr.style "box-shadow" ("0 0 0 1px rgba(0,0,0,0.3), " ++ theme.shadows.sm)
-            , Attr.style "transform" "translate(-50%, -50%)"
-            , Attr.style "pointer-events" "none"
-            , Attr.style "background-color" ("hsl(" ++ String.fromInt hue ++ ", 100%, 50%)")
+            [ Css.css
+                [ Css.property "position" "absolute"
+                , Css.property "left" (String.fromFloat thumbX ++ "px")
+                , Css.property "top" (String.fromFloat thumbY ++ "px")
+                , Css.property "width" thumbSize
+                , Css.property "height" thumbSize
+                , Css.property "border-radius" "50%"
+                , Css.property "border" "2px solid white"
+                , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
+                , Css.property "transform" "translate(-50%, -50%)"
+                , Css.property "pointer-events" "none"
+                , Css.property "background-color" ("hsl(" ++ String.fromInt hue ++ ", 100%, 50%)")
+                ]
             ]
             []
         ]

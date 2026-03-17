@@ -16,6 +16,9 @@ State management is delegated to `Ui.Switch`. This module re-exports
 `State`, `Msg`, `OutMsg`, `init`, `update`, `isChecked`, and `toggle`
 so that consumers only need to import `Theme.Switch`.
 
+No Theme record is needed -- the component reads all styling from CSS
+custom properties set by the theme provider.
+
 # View
 @docs Attribute, view
 
@@ -35,10 +38,12 @@ so that consumers only need to import `Theme.Switch`.
 @docs State, Msg, OutMsg, init, update, isChecked, toggle
 -}
 
+import Css
+import Css.Value as V
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Switch
 
 
@@ -202,16 +207,16 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed switch. The first argument is the theme, the second
-is the component ID, the third is the label text, the fourth is the
-message wrapper, the fifth is a list of attributes, and the sixth is
-the component state.
+{-| Render a themed switch. The first argument is the component ID,
+the second is the label text, the third is the message wrapper, the
+fourth is a list of attributes, and the fifth is the component state.
+No Theme argument needed -- styling comes from the CSS cascade.
 
-    Theme.Switch.view theme "notifications" "Enable notifications"
+    Theme.Switch.view "notifications" "Enable notifications"
         SwitchMsg [ Theme.Switch.success ] model.notifSwitch
 -}
-view : Theme -> String -> String -> (Ui.Switch.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
-view theme id label toMsg attrs state =
+view : String -> String -> (Ui.Switch.Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view id label toMsg attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -223,10 +228,13 @@ view theme id label toMsg attrs state =
             trackSize config.size
 
         thumbDimension =
-            thumbSize config.size
+            thumbSizeStr config.size
 
         thumbOffset =
             thumbOffsetValue config.size checked
+
+        schemeVarName =
+            Styles.schemeVar config.colorScheme
     in
     Ui.Switch.simple id label
         [ Ui.Switch.simpleOnMsg toMsg
@@ -238,15 +246,17 @@ view theme id label toMsg attrs state =
             (\labelAttrs ->
                 Html.span
                     (labelAttrs
-                        ++ [ Attr.style "font-size" (Recipe.sizeToFont config.size)
-                           , Attr.style "font-family" "inherit"
-                           , Attr.style "color" theme.colors.fg
-                           , Attr.style "cursor"
-                                (if config.isDisabled then
-                                    "not-allowed"
-                                 else
-                                    "pointer"
-                                )
+                        ++ [ Css.css
+                                [ Styles.fontForSize config.size
+                                , Css.property "font-family" "inherit"
+                                , Css.color (V.varValue "theme-fg")
+                                , Css.cursor
+                                    (if config.isDisabled then
+                                        V.notAllowed
+                                     else
+                                        V.pointer
+                                    )
+                                ]
                            ]
                     )
                     [ Html.text label ]
@@ -255,45 +265,46 @@ view theme id label toMsg attrs state =
             (\checkedState switchAttrs ->
                 Html.span
                     (switchAttrs
-                        ++ [ Attr.style "display" "inline-flex"
-                           , Attr.style "align-items" "center"
-                           , Attr.style "width" trackDimensions.width
-                           , Attr.style "height" trackDimensions.height
-                           , Attr.style "border-radius" theme.radii.full
-                           , Attr.style "background-color"
-                                (if checkedState.isChecked then
-                                    schemeColor theme config.colorScheme
-                                 else
-                                    theme.colors.bgMuted
+                        ++ [ Css.css
+                                ([ Css.display V.inlineFlex
+                                 , Css.alignItems V.center
+                                 , Css.property "width" trackDimensions.width
+                                 , Css.property "height" trackDimensions.height
+                                 , Css.borderRadius (V.varValue "theme-radius-full")
+                                 , Css.backgroundColor
+                                    (if checkedState.isChecked then
+                                        V.varValue schemeVarName
+                                     else
+                                        V.varValue "theme-bg-muted"
+                                    )
+                                 , Css.property "padding" "2px"
+                                 , Css.cursor
+                                    (if config.isDisabled then
+                                        V.notAllowed
+                                     else
+                                        V.pointer
+                                    )
+                                 , Css.property "transition" "var(--theme-transition-normal)"
+                                 , Css.position V.relative
+                                 , Css.flexShrink (V.num 0)
+                                 ]
+                                 ++ Styles.focusRing
+                                 ++ Styles.disabledStyle
                                 )
-                           , Attr.style "padding" "2px"
-                           , Attr.style "cursor"
-                                (if config.isDisabled then
-                                    "not-allowed"
-                                 else
-                                    "pointer"
-                                )
-                           , Attr.style "opacity"
-                                (if config.isDisabled then
-                                    "0.5"
-                                 else
-                                    "1"
-                                )
-                           , Attr.style "transition" theme.transitions.normal
-                           , Attr.style "position" "relative"
-                           , Attr.style "flex-shrink" "0"
                            ]
                         ++ config.htmlAttrs
                     )
                     [ Html.span
-                        [ Attr.style "display" "block"
-                        , Attr.style "width" thumbDimension
-                        , Attr.style "height" thumbDimension
-                        , Attr.style "border-radius" theme.radii.full
-                        , Attr.style "background-color" "#ffffff"
-                        , Attr.style "box-shadow" theme.shadows.sm
-                        , Attr.style "transition" theme.transitions.normal
-                        , Attr.style "transform" ("translateX(" ++ thumbOffset ++ ")")
+                        [ Css.css
+                            [ Css.display V.block
+                            , Css.property "width" thumbDimension
+                            , Css.property "height" thumbDimension
+                            , Css.borderRadius (V.varValue "theme-radius-full")
+                            , Css.property "background-color" "#ffffff"
+                            , Css.property "box-shadow" "var(--theme-shadow-sm)"
+                            , Css.property "transition" "var(--theme-transition-normal)"
+                            , Css.property "transform" ("translateX(" ++ thumbOffset ++ ")")
+                            ]
                         ]
                         []
                     ]
@@ -330,8 +341,8 @@ trackSize size =
             { width = "3.75rem", height = "2rem" }
 
 
-thumbSize : Recipe.Size -> String
-thumbSize size =
+thumbSizeStr : Recipe.Size -> String
+thumbSizeStr size =
     case size of
         Recipe.Xs ->
             "0.75rem"
@@ -350,8 +361,8 @@ thumbSize size =
 
 
 thumbOffsetValue : Recipe.Size -> Bool -> String
-thumbOffsetValue size checked =
-    if checked then
+thumbOffsetValue size isOn =
+    if isOn then
         case size of
             Recipe.Xs ->
                 "0.75rem"
@@ -369,28 +380,3 @@ thumbOffsetValue size checked =
                 "1.75rem"
     else
         "0"
-
-
-schemeColor : Theme -> Recipe.ColorScheme -> String
-schemeColor theme scheme =
-    case scheme of
-        Recipe.Primary ->
-            theme.colors.primary
-
-        Recipe.Secondary ->
-            theme.colors.secondary
-
-        Recipe.Accent ->
-            theme.colors.accent
-
-        Recipe.Neutral ->
-            theme.colors.neutral
-
-        Recipe.Success ->
-            theme.colors.success
-
-        Recipe.Warning ->
-            theme.colors.warning
-
-        Recipe.Danger ->
-            theme.colors.danger

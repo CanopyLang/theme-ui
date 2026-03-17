@@ -4,7 +4,8 @@ module Theme.Tooltip exposing
     )
 
 {-| Themed tooltip wrapping `Ui.Tooltip` with visual styling from the
-design system.
+design system. Styling is driven entirely by CSS custom properties — no
+Theme record needed.
 
 Renders an accessible tooltip that appears on hover and focus with
 themed colors, shadows, and typography. The tooltip uses
@@ -17,10 +18,11 @@ themed colors, shadows, and typography. The tooltip uses
 @docs trigger, placement
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.Tooltip as Tooltip
 
 
@@ -64,18 +66,18 @@ placement p =
 
 
 {-| Render a themed tooltip. The positional arguments are the component
-id and the tooltip text. Takes a theme, id, tooltip text, message
-wrapper, configuration attributes, and component state.
+id and the tooltip text. Takes an id, tooltip text, message wrapper,
+configuration attributes, and component state.
 
-    Theme.Tooltip.view theme "help-tip" "Click to submit"
+    Theme.Tooltip.view "help-tip" "Click to submit"
         TooltipMsg
         [ Theme.Tooltip.trigger (Html.text "Submit")
         , Theme.Tooltip.placement Ui.Tooltip.Bottom
         ]
         model.tooltipState
 -}
-view : Theme -> String -> String -> (Tooltip.Msg -> msg) -> List (Attribute msg) -> Tooltip.State -> Html.Html msg
-view theme id tooltipText toMsg attrs state =
+view : String -> String -> (Tooltip.Msg -> msg) -> List (Attribute msg) -> Tooltip.State -> Html.Html msg
+view id tooltipText toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -84,7 +86,7 @@ view theme id tooltipText toMsg attrs state =
             [ Tooltip.simpleOnMsg toMsg
             , Tooltip.simplePlacement config.placement
             , Tooltip.simpleRenderTrigger (themedTrigger config)
-            , Tooltip.simpleRenderContent (themedContent theme tooltipText)
+            , Tooltip.simpleRenderContent (themedContent tooltipText)
             ]
                 ++ triggerAttr config
     in
@@ -115,25 +117,25 @@ themedTrigger config htmlAttrs =
                 Nothing ->
                     Html.text ""
     in
-    Html.span (htmlAttrs ++ [ Attr.style "display" "inline-block" ]) [ contentHtml ]
+    Html.span (htmlAttrs ++ [ Css.css [ Css.property "display" "inline-block" ] ]) [ contentHtml ]
 
 
-themedContent : Theme -> String -> List (Html.Attribute msg) -> Html.Html msg
-themedContent theme tooltipText htmlAttrs =
+themedContent : String -> List (Html.Attribute msg) -> Html.Html msg
+themedContent tooltipText htmlAttrs =
     let
         styles =
-            [ Attr.style "background-color" theme.colors.fg
-            , Attr.style "color" theme.colors.bg
-            , Attr.style "padding" (theme.spacing.xs ++ " " ++ theme.spacing.sm)
-            , Attr.style "border-radius" theme.radii.sm
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" theme.typography.sm
-            , Attr.style "line-height" theme.typography.lineHeightTight
-            , Attr.style "white-space" "nowrap"
-            , Attr.style "box-shadow" theme.shadows.sm
-            , Attr.style "z-index" "50"
-            , Attr.style "pointer-events" "none"
-            , Attr.style "position" "absolute"
+            [ Css.property "background-color" "var(--theme-fg)"
+            , Css.property "color" "var(--theme-bg)"
+            , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+            , Css.property "border-radius" "var(--theme-radius-sm)"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "font-size" "var(--theme-font-sm)"
+            , Css.property "line-height" "var(--theme-line-height-tight)"
+            , Css.property "white-space" "nowrap"
+            , Css.property "box-shadow" "var(--theme-shadow-sm)"
+            , Css.property "z-index" "50"
+            , Css.property "pointer-events" "none"
+            , Css.property "position" "absolute"
             ]
     in
-    Html.div (htmlAttrs ++ styles) [ Html.text tooltipText ]
+    Html.div (htmlAttrs ++ [ Css.css styles ]) [ Html.text tooltipText ]

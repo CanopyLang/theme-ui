@@ -6,7 +6,8 @@ module Theme.AlertDialog exposing
     )
 
 {-| Themed alert dialog wrapping `Ui.AlertDialog` with visual styling
-from the design system.
+from the design system. Styling is driven entirely by CSS custom
+properties — no Theme record needed.
 
 Renders a modal alert requiring explicit Confirm or Cancel. The danger
 attribute switches the confirm button to the danger color scheme for
@@ -19,11 +20,12 @@ destructive actions.
 @docs Attribute, title, description, triggerLabel, confirmLabel, cancelLabel, danger
 -}
 
+import Css
 import Html
 import Html.Attributes as Attr
 import Html.Events as Events
-import Theme exposing (Theme)
 import Theme.Recipe as Recipe
+import Theme.Styles as Styles
 import Ui.AlertDialog as AlertDialog
 
 
@@ -100,8 +102,8 @@ danger =
 
 
 {-| Render a themed alert dialog. -}
-view : Theme -> String -> (AlertDialog.Msg -> msg) -> List (Attribute msg) -> AlertDialog.State -> Html.Html msg
-view theme id toMsg attrs state =
+view : String -> (AlertDialog.Msg -> msg) -> List (Attribute msg) -> AlertDialog.State -> Html.Html msg
+view id toMsg attrs state =
     let
         config =
             List.foldl (\(Attribute f) c -> f c) defaultConfig attrs
@@ -112,8 +114,8 @@ view theme id toMsg attrs state =
             , AlertDialog.simpleTriggerLabel config.triggerLabel
             , AlertDialog.simpleConfirmLabel config.confirmLabel
             , AlertDialog.simpleCancelLabel config.cancelLabel
-            , AlertDialog.simpleRenderTrigger (themedTrigger theme config)
-            , AlertDialog.simpleRenderContent (themedContent theme config toMsg)
+            , AlertDialog.simpleRenderTrigger (themedTrigger config)
+            , AlertDialog.simpleRenderContent (themedContent config toMsg)
             ]
                 ++ descriptionAttr config
     in
@@ -133,55 +135,58 @@ descriptionAttr config =
 -- STYLES
 
 
-themedTrigger : Theme -> Config -> List (Html.Attribute msg) -> Html.Html msg
-themedTrigger theme config htmlAttrs =
+themedTrigger : Config -> List (Html.Attribute msg) -> Html.Html msg
+themedTrigger config htmlAttrs =
     let
         styles =
-            [ Attr.style "padding" (theme.spacing.sm ++ " " ++ theme.spacing.md)
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "font-size" theme.typography.md
-            , Attr.style "font-weight" theme.typography.weightMedium
-            , Attr.style "color" theme.colors.primaryFg
-            , Attr.style "background-color" theme.colors.primary
-            , Attr.style "border" "none"
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "cursor" "pointer"
-            , Attr.style "transition" theme.transitions.fast
-            ]
+            Styles.interactiveBase
+                ++ Styles.sizeStyles Recipe.Md
+                ++ [ Css.variable "background-color" "theme-primary"
+                   , Css.variable "color" "theme-primary-fg"
+                   , Css.property "border" "none"
+                   , Css.property "border-radius" "var(--theme-radius-md)"
+                   , Css.hover
+                        [ Css.variable "background-color" "theme-primary-hover" ]
+                   , Css.active
+                        [ Css.variable "background-color" "theme-primary-active" ]
+                   ]
+                ++ Styles.focusRing
     in
-    Html.button (htmlAttrs ++ styles) [ Html.text config.triggerLabel ]
+    Html.button (htmlAttrs ++ [ Css.css styles ]) [ Html.text config.triggerLabel ]
 
 
-themedContent : Theme -> Config -> (AlertDialog.Msg -> msg) -> List (Html.Attribute msg) -> Html.Html msg
-themedContent theme config toMsg htmlAttrs =
+themedContent : Config -> (AlertDialog.Msg -> msg) -> List (Html.Attribute msg) -> Html.Html msg
+themedContent config toMsg htmlAttrs =
     let
         overlayStyles =
-            [ Attr.style "position" "fixed"
-            , Attr.style "inset" "0"
-            , Attr.style "display" "flex"
-            , Attr.style "align-items" "center"
-            , Attr.style "justify-content" "center"
-            , Attr.style "background-color" "rgba(0, 0, 0, 0.5)"
-            , Attr.style "z-index" "50"
+            [ Css.property "position" "fixed"
+            , Css.property "inset" "0"
+            , Css.property "display" "flex"
+            , Css.property "align-items" "center"
+            , Css.property "justify-content" "center"
+            , Css.property "background-color" "rgba(0, 0, 0, 0.5)"
+            , Css.property "z-index" "50"
             ]
 
         dialogStyles =
-            [ Attr.style "background-color" theme.colors.bg
-            , Attr.style "border-radius" theme.radii.lg
-            , Attr.style "box-shadow" theme.shadows.xl
-            , Attr.style "padding" theme.spacing.xl
-            , Attr.style "max-width" "28rem"
-            , Attr.style "width" "100%"
-            , Attr.style "font-family" theme.typography.family
-            , Attr.style "color" theme.colors.fg
+            [ Css.property "background-color" "var(--theme-bg)"
+            , Css.property "border-radius" "var(--theme-radius-lg)"
+            , Css.property "box-shadow" "var(--theme-shadow-xl)"
+            , Css.property "padding" "var(--theme-spacing-xl)"
+            , Css.property "max-width" "28rem"
+            , Css.property "width" "100%"
+            , Css.property "font-family" "var(--theme-font-family)"
+            , Css.property "color" "var(--theme-fg)"
             ]
 
         titleHtml =
             Html.h2
-                [ Attr.style "margin" "0"
-                , Attr.style "font-size" theme.typography.lg
-                , Attr.style "font-weight" theme.typography.weightSemibold
-                , Attr.style "margin-bottom" theme.spacing.sm
+                [ Css.css
+                    [ Css.property "margin" "0"
+                    , Css.property "font-size" "var(--theme-font-lg)"
+                    , Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                    , Css.property "margin-bottom" "var(--theme-spacing-sm)"
+                    ]
                 ]
                 [ Html.text config.title ]
 
@@ -189,65 +194,83 @@ themedContent theme config toMsg htmlAttrs =
             case config.description of
                 Just d ->
                     Html.p
-                        [ Attr.style "margin" "0"
-                        , Attr.style "color" theme.colors.fgMuted
-                        , Attr.style "margin-bottom" theme.spacing.lg
+                        [ Css.css
+                            [ Css.property "margin" "0"
+                            , Css.property "color" "var(--theme-fg-muted)"
+                            , Css.property "margin-bottom" "var(--theme-spacing-lg)"
+                            ]
                         ]
                         [ Html.text d ]
 
                 Nothing ->
                     Html.text ""
 
-        confirmColor =
+        confirmScheme =
             if config.isDanger then
-                theme.colors.danger
+                Recipe.Danger
             else
-                theme.colors.primary
-
-        confirmFgColor =
-            if config.isDanger then
-                theme.colors.dangerFg
-            else
-                theme.colors.primaryFg
+                Recipe.Primary
 
         buttonBase =
-            [ Attr.style "padding" (theme.spacing.sm ++ " " ++ theme.spacing.lg)
-            , Attr.style "border-radius" theme.radii.md
-            , Attr.style "font-family" "inherit"
-            , Attr.style "font-size" theme.typography.md
-            , Attr.style "font-weight" theme.typography.weightMedium
-            , Attr.style "cursor" "pointer"
-            , Attr.style "transition" theme.transitions.fast
+            [ Css.property "padding" "var(--theme-spacing-sm) var(--theme-spacing-lg)"
+            , Css.property "border-radius" "var(--theme-radius-md)"
+            , Css.property "font-family" "inherit"
+            , Css.property "font-size" "var(--theme-font-md)"
+            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+            , Css.property "cursor" "pointer"
+            , Css.property "transition" "var(--theme-transition-fast)"
             ]
 
         confirmBtn =
             Html.button
-                ([ Events.onClick (toMsg AlertDialog.Confirm)
-                 , Attr.style "background-color" confirmColor
-                 , Attr.style "color" confirmFgColor
-                 , Attr.style "border" "none"
-                 ] ++ buttonBase)
+                [ Css.css
+                    (buttonBase
+                        ++ [ Css.variable "background-color" (Styles.schemeVar confirmScheme)
+                           , Css.variable "color" (Styles.schemeFgVar confirmScheme)
+                           , Css.property "border" "none"
+                           , Css.hover
+                                [ Css.variable "background-color" (Styles.schemeHoverVar confirmScheme) ]
+                           , Css.active
+                                [ Css.variable "background-color" (Styles.schemeActiveVar confirmScheme) ]
+                           ]
+                        ++ Styles.focusRing
+                    )
+                , Events.onClick (toMsg AlertDialog.Confirm)
+                ]
                 [ Html.text config.confirmLabel ]
 
         cancelBtn =
             Html.button
-                ([ Events.onClick (toMsg AlertDialog.Cancel)
-                 , Attr.style "background-color" "transparent"
-                 , Attr.style "color" theme.colors.fg
-                 , Attr.style "border" (theme.borders.thin ++ " solid " ++ theme.colors.border)
-                 ] ++ buttonBase)
+                [ Css.css
+                    (buttonBase
+                        ++ [ Css.property "background-color" "transparent"
+                           , Css.property "color" "var(--theme-fg)"
+                           , Css.property "border" "1px solid var(--theme-border)"
+                           , Css.hover
+                                [ Css.property "background-color" "var(--theme-bg-muted)" ]
+                           , Css.active
+                                [ Css.property "background-color" "var(--theme-bg-muted)"
+                                , Css.property "opacity" "0.8"
+                                ]
+                           ]
+                        ++ Styles.focusRing
+                    )
+                , Events.onClick (toMsg AlertDialog.Cancel)
+                ]
                 [ Html.text config.cancelLabel ]
 
         actionsRow =
             Html.div
-                [ Attr.style "display" "flex"
-                , Attr.style "gap" theme.spacing.md
-                , Attr.style "justify-content" "flex-end"
+                [ Css.css
+                    [ Css.property "display" "flex"
+                    , Css.property "gap" "var(--theme-spacing-md)"
+                    , Css.property "justify-content" "flex-end"
+                    ]
                 ]
                 [ cancelBtn, confirmBtn ]
     in
-    Html.div (htmlAttrs ++ overlayStyles)
-        [ Html.div dialogStyles
+    Html.div (htmlAttrs ++ [ Css.css overlayStyles ])
+        [ Html.div [ Css.css dialogStyles ]
             [ titleHtml
             , descriptionHtml
             , actionsRow
