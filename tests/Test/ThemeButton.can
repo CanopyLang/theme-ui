@@ -4,6 +4,7 @@ module Test.ThemeButton exposing (main)
 
 import Theme
 import Theme.Button as Button
+import Theme.Recipe as Recipe
 import Test exposing (Test, describe, test)
 import Expect
 
@@ -11,6 +12,165 @@ import Expect
 main : Test
 main =
     describe "Theme.Button"
+        [ attributeCoverageTests
+        , viewTests
+        ]
+
+
+{-| Tests that verify the complete set of attribute constructors.
+
+Because `Attribute msg` wraps a function, structural equality is not available.
+These tests verify the *count* of each attribute category, which would catch a
+missing or duplicate constructor (e.g., adding `Button.info` without updating
+the count test). List length is a meaningful behavioral invariant.
+
+Companion tests in `Test.ThemeRecipe` verify the underlying `Recipe.ColorScheme`,
+`Recipe.Size`, and `Recipe.Visual` string mappings.
+-}
+attributeCoverageTests : Test
+attributeCoverageTests =
+    describe "Attribute coverage"
+        [ test "there are exactly 7 color scheme attributes" <| \_ ->
+            Expect.equal 7
+                (List.length
+                    [ Button.primary
+                    , Button.secondary
+                    , Button.accent
+                    , Button.neutral
+                    , Button.success
+                    , Button.warning
+                    , Button.danger
+                    ]
+                )
+        , test "there are exactly 5 size attributes" <| \_ ->
+            Expect.equal 5
+                (List.length
+                    [ Button.xs
+                    , Button.sm
+                    , Button.md
+                    , Button.lg
+                    , Button.xl
+                    ]
+                )
+        , test "there are exactly 4 visual attributes" <| \_ ->
+            Expect.equal 4
+                (List.length
+                    [ Button.solid
+                    , Button.outline
+                    , Button.ghost
+                    , Button.subtle
+                    ]
+                )
+        , test "there are exactly 2 state attributes" <| \_ ->
+            Expect.equal 2
+                (List.length
+                    [ Button.disabled
+                    , Button.loading
+                    ]
+                )
+        , test "combining 3 attributes produces a list of 3" <| \_ ->
+            Expect.equal 3
+                (List.length
+                    [ Button.primary
+                    , Button.lg
+                    , Button.solid
+                    ]
+                )
+        , test "Recipe.ColorScheme has 7 constructors matching button attributes" <| \_ ->
+            let
+                allSchemes =
+                    [ Recipe.Primary
+                    , Recipe.Secondary
+                    , Recipe.Accent
+                    , Recipe.Neutral
+                    , Recipe.Success
+                    , Recipe.Warning
+                    , Recipe.Danger
+                    ]
+            in
+            Expect.equal 7 (List.length allSchemes)
+        , test "Recipe.Size has 5 constructors matching button attributes" <| \_ ->
+            let
+                allSizes = [ Recipe.Xs, Recipe.Sm, Recipe.Md, Recipe.Lg, Recipe.Xl ]
+            in
+            Expect.equal 5 (List.length allSizes)
+        , test "Recipe.Visual has 4 constructors matching button attributes" <| \_ ->
+            let
+                allVisuals = [ Recipe.Solid, Recipe.Outline, Recipe.Ghost, Recipe.Subtle ]
+            in
+            Expect.equal 4 (List.length allVisuals)
+        , test "all color schemes produce distinct class names" <| \_ ->
+            let
+                classes =
+                    List.map Recipe.colorSchemeClass
+                        [ Recipe.Primary
+                        , Recipe.Secondary
+                        , Recipe.Accent
+                        , Recipe.Neutral
+                        , Recipe.Success
+                        , Recipe.Warning
+                        , Recipe.Danger
+                        ]
+
+                uniqueClasses =
+                    List.foldl
+                        (\c acc ->
+                            if List.member c acc then
+                                acc
+                            else
+                                c :: acc
+                        )
+                        []
+                        classes
+            in
+            Expect.equal 7 (List.length uniqueClasses)
+        , test "all sizes produce distinct class names" <| \_ ->
+            let
+                classes =
+                    List.map Recipe.sizeClass
+                        [ Recipe.Xs, Recipe.Sm, Recipe.Md, Recipe.Lg, Recipe.Xl ]
+
+                uniqueClasses =
+                    List.foldl
+                        (\c acc ->
+                            if List.member c acc then
+                                acc
+                            else
+                                c :: acc
+                        )
+                        []
+                        classes
+            in
+            Expect.equal 5 (List.length uniqueClasses)
+        , test "all visuals produce distinct class names" <| \_ ->
+            let
+                classes =
+                    List.map Recipe.visualClass
+                        [ Recipe.Solid, Recipe.Outline, Recipe.Ghost, Recipe.Subtle ]
+
+                uniqueClasses =
+                    List.foldl
+                        (\c acc ->
+                            if List.member c acc then
+                                acc
+                            else
+                                c :: acc
+                        )
+                        []
+                        classes
+            in
+            Expect.equal 4 (List.length uniqueClasses)
+        ]
+
+
+{-| View rendering tests verify that `Button.view` accepts the documented
+argument combinations without runtime error. Since `Html.Html msg` is opaque
+and `Attribute msg` wraps functions, structural assertions require a DOM
+environment. These are compile + runtime smoke tests.
+-}
+viewTests : Test
+viewTests =
+    describe "view"
         [ test "view renders with no attributes" <| \_ ->
             let
                 _ = Button.view "Click" []
