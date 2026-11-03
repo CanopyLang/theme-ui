@@ -1,0 +1,6 @@
+canopy-stuff/
+output/
+artifacts.dat
+*.elco
+node_modules/
+*.log
