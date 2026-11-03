@@ -4,6 +4,7 @@ module Theme.Button exposing
     , xs, sm, md, lg, xl
     , solid, outline, ghost, subtle
     , disabled, loading
+    , pressed, expanded, ariaLabel, ariaControls
     , icon, iconRight
     , onClick, htmlAttributes
     )
@@ -12,7 +13,9 @@ module Theme.Button exposing
 visual treatment. Styling uses the phantom-typed `Css` API with
 `Css.Value.varValue` for CSS variable references, providing compile-time
 guarantees. Proper pseudo-class support for hover, focus-visible, active,
-and disabled states. No Theme record needed — the component reads all
+and disabled states. The accessible markup (`disabled`, `aria-busy`,
+`aria-pressed`, `aria-expanded`, ...) comes from `Ui.Button`.
+No Theme record needed — the component reads all
 styling from CSS custom properties set by the theme provider.
 
 # View
@@ -30,6 +33,9 @@ styling from CSS custom properties set by the theme provider.
 # State
 @docs disabled, loading
 
+# Accessibility
+@docs pressed, expanded, ariaLabel, ariaControls
+
 # Content
 @docs icon, iconRight
 
@@ -40,10 +46,10 @@ styling from CSS custom properties set by the theme provider.
 import Css
 import Css.Value as V
 import Html
-import Html.Attributes as Attr
 import Html.Events as Events
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Button
 
 
 -- ATTRIBUTE
@@ -63,6 +69,7 @@ type alias ButtonConfig msg =
     , iconLeft : Maybe (Html.Html msg)
     , iconRightContent : Maybe (Html.Html msg)
     , onClickMsg : Maybe msg
+    , aria : List (Ui.Button.Attribute msg)
     , htmlAttrs : List (Html.Attribute msg)
     }
 
@@ -77,6 +84,7 @@ defaultConfig =
     , iconLeft = Nothing
     , iconRightContent = Nothing
     , onClickMsg = Nothing
+    , aria = []
     , htmlAttrs = []
     }
 
@@ -208,6 +216,33 @@ loading =
     Attribute (\c -> { c | isLoading = True })
 
 
+-- ACCESSIBILITY
+
+
+{-| Make this a toggle button: sets `aria-pressed`. -}
+pressed : Bool -> Attribute msg
+pressed value =
+    Attribute (\c -> { c | aria = c.aria ++ [ Ui.Button.pressed value ] })
+
+
+{-| For a button that controls a collapsible region: sets `aria-expanded`. -}
+expanded : Bool -> Attribute msg
+expanded value =
+    Attribute (\c -> { c | aria = c.aria ++ [ Ui.Button.expanded value ] })
+
+
+{-| Accessible name, for icon-only buttons. -}
+ariaLabel : String -> Attribute msg
+ariaLabel value =
+    Attribute (\c -> { c | aria = c.aria ++ [ Ui.Button.ariaLabel value ] })
+
+
+{-| Id of the element this button controls (`aria-controls`). -}
+ariaControls : String -> Attribute msg
+ariaControls value =
+    Attribute (\c -> { c | aria = c.aria ++ [ Ui.Button.ariaControls value ] })
+
+
 -- CONTENT
 
 
@@ -320,14 +355,12 @@ view label attrs =
         styles =
             buttonStyles config
     in
-    Html.button
-        ([ Css.css styles
-         , Attr.disabled isInert
-         , Attr.attribute "aria-busy" (boolStr config.isLoading)
-         ]
-            ++ clickHandler
-            ++ config.htmlAttrs
+    Ui.Button.view
+        ((if config.isDisabled then [ Ui.Button.disabled ] else [])
+            ++ (if config.isLoading then [ Ui.Button.loading ] else [])
+            ++ config.aria
         )
+        ([ Css.css styles ] ++ clickHandler ++ config.htmlAttrs)
         content
 
 
@@ -341,11 +374,3 @@ buttonStyles config =
         ++ Styles.visualStyles config.colorScheme config.visual
         ++ Styles.disabledStyle
         ++ [ Css.active [ Css.property "transform" "scale(0.98)" ] ]
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"

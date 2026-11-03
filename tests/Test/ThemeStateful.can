@@ -1,0 +1,246 @@
+module Test.ThemeStateful exposing (main)
+
+{-| The stateful Theme components re-export their headless TEA (from
+headless-ui, color-ui and date-ui); these tests check the delegation and
+the `config` helpers, and that every view renders. -}
+
+import Date
+import DateUi.Calendar
+import DateUi.DatePicker
+import DateUi.DateField
+import DateUi.TimeField
+import Html
+import Theme.Calendar as Calendar
+import Theme.Carousel as Carousel
+import Theme.ColorArea as ColorArea
+import Theme.ColorField as ColorField
+import Theme.ColorPicker as ColorPicker
+import Theme.ColorSlider as ColorSlider
+import Theme.ColorSwatch as ColorSwatch
+import Theme.ColorWheel as ColorWheel
+import Theme.DateField as DateField
+import Theme.DatePicker as DatePicker
+import Theme.DateRangePicker as DateRangePicker
+import Theme.RangeCalendar as RangeCalendar
+import Theme.Splitter as Splitter
+import Theme.Table as Table
+import Theme.TimeField as TimeField
+import Theme.Toast as Toast
+import Theme.ToggleGroup as ToggleGroup
+import ColorUi.ColorSlider
+import ColorUi.ColorField
+import ColorUi.Internal.Channel as Channel
+import Time
+import Ui.Carousel
+import Ui.Splitter
+import Ui.Table
+import Ui.Toast
+import Ui.ToggleGroup
+import Test exposing (Test, describe, test)
+import Expect
+
+
+main : Test
+main =
+    describe "Theme stateful components"
+        [ headlessTests
+        , colorTests
+        , dateTests
+        ]
+
+
+ignore : a -> ()
+ignore _ =
+    ()
+
+
+today : Date.Date
+today =
+    Date.fromCalendarDateClamped 2024 Time.Mar 15
+
+
+red : Channel.Color
+red =
+    { red = 1, green = 0, blue = 0, alpha = 1 }
+
+
+-- HEADLESS-UI
+
+
+headlessTests : Test
+headlessTests =
+    describe "headless-ui"
+        [ test "Splitter starts at defaultPosition and steps by step" <| \_ ->
+            let
+                attrs =
+                    [ Splitter.defaultPosition 30, Splitter.step 5 ]
+            in
+            Splitter.init attrs
+                |> Splitter.update attrs Ui.Splitter.Increment
+                |> Tuple.first
+                |> Splitter.position
+                |> Expect.within (Expect.Absolute 0.0001) 35
+        , test "ToggleGroup is single-select unless multiple" <| \_ ->
+            let
+                items =
+                    [ ToggleGroup.item "b" "Bold", ToggleGroup.item "i" "Italic" ]
+            in
+            Expect.equal
+                ( ToggleGroup.init items [ "b" ]
+                    |> ToggleGroup.update items [] (Ui.ToggleGroup.ToggleItem "i")
+                    |> Tuple.first
+                    |> ToggleGroup.pressedItems
+                , ToggleGroup.init items [ "b" ]
+                    |> ToggleGroup.update items [ ToggleGroup.multiple ] (Ui.ToggleGroup.ToggleItem "i")
+                    |> Tuple.first
+                    |> ToggleGroup.pressedItems
+                    |> List.sort
+                )
+                ( [ "i" ], [ "b", "i" ] )
+        , test "Carousel loop wraps from the last slide" <| \_ ->
+            Carousel.init 3 [ Carousel.loop ]
+                |> Carousel.update 3 [ Carousel.loop ] (Ui.Carousel.GoToSlide 2)
+                |> Tuple.first
+                |> Carousel.update 3 [ Carousel.loop ] Ui.Carousel.NextSlide
+                |> Tuple.first
+                |> Carousel.currentSlide
+                |> Expect.equal 0
+        , test "Table sorts by a sortable column" <| \_ ->
+            let
+                columns =
+                    [ Table.sortableColumn "name" "Name" (\r -> Html.text r) ]
+            in
+            Table.init
+                |> Table.update columns [ "b", "a" ] (Ui.Table.SortBy "name")
+                |> Tuple.first
+                |> Table.sortColumn
+                |> Expect.equal (Just "name")
+        , test "Toast adds and dismisses through Ui.Toast" <| \_ ->
+            let
+                ( withOne, id ) =
+                    Toast.addSimple Ui.Toast.Success "Saved" (Toast.init Ui.Toast.defaults)
+            in
+            Expect.equal
+                ( Ui.Toast.toastCount withOne, Ui.Toast.toastCount (Toast.clear withOne) )
+                ( 1, 0 )
+        , test "headless views render" <| \_ ->
+            let
+                columns =
+                    [ Table.column "Name" (\r -> Html.text r) ]
+
+                items =
+                    [ ToggleGroup.item "b" "Bold" ]
+
+                _ =
+                    [ Splitter.view "split" ignore (Html.text "a") (Html.text "b") [] (Splitter.init [])
+                    , ToggleGroup.view "fmt" ignore items [ ToggleGroup.label "Format" ] (ToggleGroup.init items [])
+                    , Carousel.view "car" ignore [ Html.text "1", Html.text "2" ] [] (Carousel.init 2 [])
+                    , Table.view "tbl" ignore columns [ "x" ] [] Table.init
+                    , Table.static columns [ "x" ] []
+                    , Toast.view ignore [ Toast.bottom ] (Tuple.first (Toast.addSimple Ui.Toast.Error "Oops" (Toast.init Ui.Toast.defaults)))
+                    ]
+            in
+            Expect.pass
+        ]
+
+
+-- COLOR-UI
+
+
+colorTests : Test
+colorTests =
+    describe "color-ui"
+        [ test "ColorSlider.config sets id, channel, color and a 200px track" <| \_ ->
+            let
+                cfg =
+                    ColorSlider.config "hue" Channel.Hue red
+            in
+            Expect.equal ( cfg.id, cfg.trackWidth ) ( "hue", 200 )
+        , test "ColorSlider KeyMax reaches the channel maximum" <| \_ ->
+            ColorSlider.init { channelValue = 0 }
+                |> ColorSlider.update (ColorSlider.config "a" Channel.Alpha red) ColorUi.ColorSlider.KeyMax
+                |> Tuple.first
+                |> ColorSlider.channelValue
+                |> Expect.within (Expect.Absolute 0.0001) (Channel.channelRange Channel.Alpha).max
+        , test "ColorField.init shows the color as hex" <| \_ ->
+            ColorField.init { color = red, format = ColorUi.ColorField.Hex }
+                |> ColorField.inputValue
+                |> String.toLower
+                |> Expect.equal "#ff0000"
+        , test "ColorPicker keeps the initial color" <| \_ ->
+            Expect.equal (ColorPicker.color (ColorPicker.init { color = red })) red
+        , test "ColorWheel keeps the initial hue" <| \_ ->
+            Expect.within (Expect.Absolute 0.0001) 120 (ColorWheel.hue (ColorWheel.init { hue = 120 }))
+        , test "color views render" <| \_ ->
+            let
+                _ =
+                    [ ColorSlider.view ignore (ColorSlider.config "s" Channel.Hue red) [] (ColorSlider.init { channelValue = 10 })
+                    , ColorArea.view ignore (ColorArea.config "a" Channel.Saturation Channel.Lightness red) [] (ColorArea.init { xValue = 0.5, yValue = 0.5 })
+                    , ColorWheel.view ignore (ColorWheel.config "w" red) [] (ColorWheel.init { hue = 0 })
+                    , ColorField.view ignore (ColorField.config "f" "Color" red) [ ColorField.showSwatch True ] (ColorField.init { color = red, format = ColorUi.ColorField.Hex })
+                    , ColorPicker.view ignore { id = "p", showAlpha = True, showField = True } [ ColorPicker.label "Brand" ] (ColorPicker.init { color = red })
+                    , ColorSwatch.view red [ ColorSwatch.label "Red" ]
+                    ]
+            in
+            Expect.pass
+        ]
+
+
+-- DATE-UI
+
+
+dateTests : Test
+dateTests =
+    describe "date-ui"
+        [ test "Calendar.config uses date-ui's default labels and Sunday first" <| \_ ->
+            let
+                cfg =
+                    Calendar.config "cal" today
+            in
+            Expect.equal
+                ( cfg.monthLabels, cfg.weekdayLabels, cfg.weekStart )
+                ( DateUi.Calendar.defaultMonthLabels, DateUi.Calendar.defaultWeekdayLabels, Time.Sun )
+        , test "Calendar selection reports DateSelected" <| \_ ->
+            Calendar.init { focused = today }
+                |> Calendar.update (Calendar.config "cal" today) (DateUi.Calendar.SelectDate today)
+                |> Tuple.mapFirst Calendar.selectedDate
+                |> Expect.equal ( Just today, Just (DateUi.Calendar.DateSelected today) )
+        , test "Calendar ignores dates past maxDate" <| \_ ->
+            let
+                cfg =
+                    Calendar.config "cal" today
+            in
+            Calendar.init { focused = today }
+                |> Calendar.update { cfg | maxDate = Just today } (DateUi.Calendar.SelectDate (Date.addDays 1 today))
+                |> Tuple.second
+                |> Expect.equal Nothing
+        , test "DatePicker TogglePicker opens the popover" <| \_ ->
+            DatePicker.init { today = today }
+                |> DatePicker.update (DatePicker.config "dp" "Due" today) DateUi.DatePicker.TogglePicker
+                |> Tuple.first
+                |> DatePicker.isOpen
+                |> Expect.equal True
+        , test "DateField keeps its date" <| \_ ->
+            Expect.equal (DateField.currentDate (DateField.init { date = today })) today
+        , test "TimeField keeps its time" <| \_ ->
+            TimeField.init { hour = 14, minute = 5, second = 0, use24Hour = True, showSeconds = False }
+                |> TimeField.currentTime
+                |> (\t -> ( t.hour, t.minute ))
+                |> Expect.equal ( 14, 5 )
+        , test "date views render, pickers open and closed" <| \_ ->
+            let
+                openPicker =
+                    Tuple.first (DatePicker.update (DatePicker.config "dp" "Due" today) DateUi.DatePicker.OpenPicker (DatePicker.init { today = today }))
+
+                _ =
+                    [ Calendar.view ignore (Calendar.config "cal" today) [ Calendar.sm ] (Calendar.init { focused = today })
+                    , RangeCalendar.view ignore (RangeCalendar.config "rc" today) [ RangeCalendar.accent ] (RangeCalendar.init { focused = today })
+                    , DatePicker.view ignore (DatePicker.config "dp" "Due" today) [] (DatePicker.init { today = today })
+                    , DatePicker.view ignore (DatePicker.config "dp" "Due" today) [] openPicker
+                    , DateRangePicker.view ignore (DateRangePicker.config "drp" "Stay" today) [] (DateRangePicker.init { today = today })
+                    , DateField.view ignore (DateField.config "df" "Birthday") [ DateField.lg ] (DateField.init { date = today })
+                    , TimeField.view ignore (TimeField.config "tf" "Start") [] (TimeField.init { hour = 9, minute = 30, second = 0, use24Hour = False, showSeconds = False })
+                    ]
+            in
+            Expect.pass
+        ]

@@ -119,7 +119,7 @@ themedMenubar config htmlAttrs children =
             [ Css.property "display" "flex"
             , Css.property "align-items" "center"
             , Css.property "font-family" "var(--theme-font-family)"
-            , Css.property "font-size" (Styles.fontForSize config.size)
+            , Styles.fontForSize config.size
             , Css.property "background-color" "var(--theme-bg)"
             , Css.property "border-bottom" "1px solid var(--theme-border)"
             ]
@@ -137,7 +137,7 @@ themedMenuTrigger config (Menubar.MenubarItem rec) status htmlAttrs =
                 "transparent"
 
         styles =
-            [ Css.property "padding" (Styles.paddingForSize config.size)
+            [ Css.batch (Styles.paddingForSize config.size)
             , Css.property "font-family" "inherit"
             , Css.property "font-size" "inherit"
             , Css.property "font-weight" "var(--theme-font-weight-medium)"
@@ -188,7 +188,7 @@ themedMenuItem config sub status htmlAttrs =
         styles =
             [ Css.property "display" "block"
             , Css.property "width" "100%"
-            , Css.property "padding" (Styles.paddingForSize config.size)
+            , Css.batch (Styles.paddingForSize config.size)
             , Css.property "font-family" "inherit"
             , Css.property "font-size" "inherit"
             , Css.property "color" "var(--theme-fg)"

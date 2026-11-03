@@ -1,22 +1,31 @@
 module Theme.Tabs exposing
     ( Attribute, view
-    , Tab, tab
+    , Tab, tab, tabDisabled
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
     , solid, outline, ghost, subtle
+    , vertical, manual
     , htmlAttributes
+    , State, Msg, OutMsg, init, update, activeTab, setActiveTab
     )
 
-{-| Themed tab navigation component. Renders a row of tab triggers with
-a content panel for the active tab, styled with CSS custom properties.
-No Theme record is needed -- the component reads all styling from the
-CSS cascade.
+{-| Themed tabs wrapping `Ui.Tabs`. `Ui.Tabs` owns the active tab, the
+`tablist`/`tab`/`tabpanel` roles, roving tabindex and arrow/Home/End
+keyboard navigation; this module supplies the trigger and panel styling
+from the theme's CSS custom properties.
+
+    Theme.Tabs.view "settings" TabsMsg
+        [ Theme.Tabs.tab "general" "General" generalView
+        , Theme.Tabs.tab "advanced" "Advanced" advancedView
+        ]
+        [ Theme.Tabs.solid ]
+        model.tabs
 
 # View
 @docs Attribute, view
 
 # Tabs
-@docs Tab, tab
+@docs Tab, tab, tabDisabled
 
 # Size
 @docs xs, sm, md, lg, xl
@@ -27,8 +36,14 @@ CSS cascade.
 # Visual
 @docs solid, outline, ghost, subtle
 
+# Behaviour
+@docs vertical, manual
+
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.Tabs)
+@docs State, Msg, OutMsg, init, update, activeTab, setActiveTab
 -}
 
 import Css
@@ -37,29 +52,82 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Tabs
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque tabs state. See `Ui.Tabs.State`. -}
+type alias State =
+    Ui.Tabs.State
+
+
+{-| Tabs messages. See `Ui.Tabs.Msg`. -}
+type alias Msg =
+    Ui.Tabs.Msg
+
+
+{-| `TabChanged key` when the active tab changes. -}
+type alias OutMsg =
+    Ui.Tabs.OutMsg
+
+
+{-| Initialize with the key of the initially active tab. -}
+init : { activeTab : String } -> State
+init cfg =
+    Ui.Tabs.init
+        { id = ""
+        , tabs = []
+        , activeTab = cfg.activeTab
+        , orientation = Ui.Tabs.Horizontal
+        , activationMode = Ui.Tabs.Automatic
+        }
+
+
+{-| Process a tabs message. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Tabs.update
+
+
+{-| Key of the active tab. -}
+activeTab : State -> String
+activeTab =
+    Ui.Tabs.activeTab
+
+
+{-| Activate a tab programmatically. -}
+setActiveTab : String -> State -> State
+setActiveTab =
+    Ui.Tabs.setActiveTab
 
 
 -- TAB
 
 
-{-| Definition of a single tab with a label, active state, and content. -}
+{-| A tab: key, label, panel content and whether it is disabled. -}
 type alias Tab msg =
-    { label : String
-    , isActive : Bool
+    { key : String
+    , label : String
     , content : Html.Html msg
+    , disabled : Bool
     }
 
 
-{-| Create a tab definition.
+{-| Create a tab from a key, a label and its panel content.
 
-    tab "Settings" True (Html.text "Settings content")
+    tab "settings" "Settings" (Html.text "Settings content")
 -}
-tab : String -> Bool -> Html.Html msg -> Tab msg
-tab label isActive content =
-    { label = label
-    , isActive = isActive
-    , content = content
-    }
+tab : String -> String -> Html.Html msg -> Tab msg
+tab key label content =
+    { key = key, label = label, content = content, disabled = False }
+
+
+{-| A tab that cannot be activated. -}
+tabDisabled : String -> String -> Html.Html msg -> Tab msg
+tabDisabled key label content =
+    { key = key, label = label, content = content, disabled = True }
 
 
 -- ATTRIBUTE
@@ -74,6 +142,8 @@ type alias Config msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
     , visual : Recipe.Visual
+    , orientation : Ui.Tabs.Orientation
+    , manualActivation : Bool
     , htmlAttrs : List (Html.Attribute msg)
     }
 
@@ -83,6 +153,8 @@ defaultConfig =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
     , visual = Recipe.Ghost
+    , orientation = Ui.Tabs.Horizontal
+    , manualActivation = False
     , htmlAttrs = []
     }
 
@@ -197,6 +269,22 @@ subtle =
     Attribute (\c -> { c | visual = Recipe.Subtle })
 
 
+-- BEHAVIOUR
+
+
+{-| Lay the tab list out vertically; Up/Down arrows move between tabs. -}
+vertical : Attribute msg
+vertical =
+    Attribute (\c -> { c | orientation = Ui.Tabs.Vertical })
+
+
+{-| Arrow keys move focus only; Enter/Space activates (WAI-ARIA manual
+activation). The default activates on focus. -}
+manual : Attribute msg
+manual =
+    Attribute (\c -> { c | manualActivation = True })
+
+
 -- HTML
 
 
@@ -209,18 +297,10 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render themed tabs. Takes a list of tab definitions and a list of
-attributes. No Theme argument needed -- styling comes from the CSS
-cascade.
-
-    Theme.Tabs.view
-        [ Tabs.tab "General" True generalContent
-        , Tabs.tab "Advanced" False advancedContent
-        ]
-        [ Tabs.primary ]
--}
-view : List (Tab msg) -> List (Attribute msg) -> Html.Html msg
-view tabs attrs =
+{-| Render themed tabs: component id, message wrapper, tabs, attributes
+and state. -}
+view : String -> (Msg -> msg) -> List (Tab msg) -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg tabs attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -231,52 +311,88 @@ view tabs attrs =
         accentFgVar =
             Styles.schemeFgVar config.colorScheme
 
-        tabList =
-            Html.div
-                [ Css.css
-                    [ Css.display V.flex_
-                    , Css.property "gap" "0"
-                    , Css.property "border-bottom" "1px solid var(--theme-border)"
-                    ]
-                , Attr.attribute "role" "tablist"
-                ]
-                (List.indexedMap
-                    (\idx t ->
-                        Html.button
-                            ([ Css.css (tabTriggerStyles config t.isActive accentVar accentFgVar)
-                             , Attr.attribute "role" "tab"
-                             , Attr.attribute "aria-selected" (boolStr t.isActive)
-                             , Attr.attribute "aria-controls" ("tabpanel-" ++ String.fromInt idx)
-                             , Attr.tabindex (if t.isActive then 0 else -1)
-                             ])
-                            [ Html.text t.label ]
-                    )
-                    tabs
-                )
+        isVertical =
+            config.orientation == Ui.Tabs.Vertical
 
-        activePanel =
-            case List.filter .isActive tabs of
-                activeTab :: _ ->
-                    Html.div
-                        [ Css.css
-                            (Styles.paddingForSize config.size
-                                ++ [ Styles.fontForSize config.size
-                                   , Css.property "font-family" "var(--theme-font-family)"
-                                   , Css.color (V.varValue "theme-fg")
-                                   ]
-                            )
-                        , Attr.attribute "role" "tabpanel"
-                        ]
-                        [ activeTab.content ]
+        contentFor key =
+            tabs
+                |> List.filter (\t -> t.key == key)
+                |> List.head
+                |> Maybe.map .content
+                |> Maybe.withDefault (Html.text "")
 
-                [] ->
-                    Html.text ""
+        tabAttr t =
+            if t.disabled then
+                Ui.Tabs.tabDisabled t.key t.label t.content
+
+            else
+                Ui.Tabs.tabWithKey t.key t.label t.content
     in
     Html.div
-        ([ Css.css [ Css.property "font-family" "var(--theme-font-family)" ] ]
+        ([ Css.css
+            [ Css.property "font-family" "var(--theme-font-family)"
+            , Css.nested "& > div"
+                (if isVertical then
+                    [ Css.property "display" "flex" ]
+
+                 else
+                    []
+                )
+            ]
+         ]
             ++ config.htmlAttrs
         )
-        [ tabList, activePanel ]
+        [ Ui.Tabs.simple id
+        (List.map tabAttr tabs
+            ++ [ Ui.Tabs.simpleOnMsg toMsg
+               , Ui.Tabs.simpleOrientation config.orientation
+               , Ui.Tabs.simpleRenderTabList
+                    (\listAttrs children ->
+                        Html.div
+                            (listAttrs
+                                ++ [ Css.css
+                                        [ Css.display V.flex_
+                                        , Css.property "flex-direction" (if isVertical then "column" else "row")
+                                        , Css.property "gap" "0"
+                                        , Css.property (if isVertical then "border-right" else "border-bottom") "1px solid var(--theme-border)"
+                                        ]
+                                   ]
+                            )
+                            children
+                    )
+               , Ui.Tabs.simpleRenderTab
+                    (\t status tabAttrs ->
+                        Html.button
+                            (tabAttrs
+                                ++ [ Attr.type_ "button"
+                                   , Attr.disabled t.disabled
+                                   , Css.css (tabTriggerStyles config status.isActive accentVar accentFgVar ++ Styles.disabledStyle)
+                                   ]
+                            )
+                            [ Html.text t.label ]
+                    )
+               , Ui.Tabs.simpleRenderPanel
+                    (\t _ panelAttrs ->
+                        Html.div
+                            (panelAttrs
+                                ++ [ Css.css
+                                        (Styles.paddingForSize config.size
+                                            ++ [ Styles.fontForSize config.size
+                                               , Css.property "font-family" "var(--theme-font-family)"
+                                               , Css.color (V.varValue "theme-fg")
+                                               , Css.property "flex" "1"
+                                               ]
+                                            ++ Styles.focusRing
+                                        )
+                                   ]
+                            )
+                            [ contentFor t.id ]
+                    )
+               ]
+            ++ (if config.manualActivation then [ Ui.Tabs.simpleManual ] else [])
+        )
+        state
+        ]
 
 
 tabTriggerStyles : Config msg -> Bool -> String -> String -> List Css.Style
@@ -319,7 +435,7 @@ tabTriggerStyles config isActive accentVar accentFgVar =
         Recipe.Solid ->
             baseStyles
                 ++ [ Css.property "border" "none"
-                   , Css.property "border-radius" (V.value (V.varValue (radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (radiusVarForSize config.size)) ++ " 0 0")
+                   , Css.property "border-radius" (V.value (V.varValue (Styles.radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (Styles.radiusVarForSize config.size)) ++ " 0 0")
                    , Css.backgroundColor
                         (if isActive then V.varValue accentVar else V.transparent)
                    , Css.color
@@ -339,7 +455,7 @@ tabTriggerStyles config isActive accentVar accentFgVar =
                          else
                             "none"
                         )
-                   , Css.property "border-radius" (V.value (V.varValue (radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (radiusVarForSize config.size)) ++ " 0 0")
+                   , Css.property "border-radius" (V.value (V.varValue (Styles.radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (Styles.radiusVarForSize config.size)) ++ " 0 0")
                    , Css.color
                         (if isActive then V.varValue accentVar else V.varValue "theme-fg-muted")
                    ]
@@ -347,36 +463,10 @@ tabTriggerStyles config isActive accentVar accentFgVar =
         Recipe.Subtle ->
             baseStyles
                 ++ [ Css.property "border" "none"
-                   , Css.property "border-radius" (V.value (V.varValue (radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (radiusVarForSize config.size)) ++ " 0 0")
+                   , Css.property "border-radius" (V.value (V.varValue (Styles.radiusVarForSize config.size)) ++ " " ++ V.value (V.varValue (Styles.radiusVarForSize config.size)) ++ " 0 0")
                    , Css.backgroundColor
                         (if isActive then V.varValue (Styles.schemeSubtleVar config.colorScheme) else V.transparent)
                    , Css.color
                         (if isActive then V.varValue accentVar else V.varValue "theme-fg-muted")
                    ]
 
-
--- INTERNAL HELPERS
-
-
-radiusVarForSize : Recipe.Size -> String
-radiusVarForSize size =
-    case size of
-        Recipe.Xs ->
-            "theme-radius-sm"
-
-        Recipe.Sm ->
-            "theme-radius-sm"
-
-        Recipe.Md ->
-            "theme-radius-md"
-
-        Recipe.Lg ->
-            "theme-radius-lg"
-
-        Recipe.Xl ->
-            "theme-radius-xl"
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then "true" else "false"

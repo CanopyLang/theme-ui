@@ -1,0 +1,441 @@
+module Theme.Internal.DateParts exposing
+    ( Look
+    , renderGrid, renderHeader, renderWeekday
+    , calendarFrame, singleDay, rangeDay
+    , renderSegmentContainer, renderSegment
+    , renderPickerField, renderPopover, pickerWrapper
+    )
+
+{-| Shared themed renderers for the date components (`Theme.Calendar`,
+`Theme.RangeCalendar`, `Theme.DatePicker`, `Theme.DateRangePicker`,
+`Theme.DateField`, `Theme.TimeField`). Behaviour and ARIA come from
+`canopy/date-ui`; these only add theme styles to the attributes date-ui
+hands over. Not exposed from the package.
+-}
+
+import Css
+import Date exposing (Date)
+import DateUi.Segment as Segment
+import Html
+import Html.Attributes as Attr
+import Theme.Recipe as Recipe
+import Theme.Styles as Styles
+
+
+{-| Size and color scheme every date component is themed with. -}
+type alias Look =
+    { size : Recipe.Size
+    , colorScheme : Recipe.ColorScheme
+    }
+
+
+cellSize : Recipe.Size -> String
+cellSize size =
+    case size of
+        Recipe.Xs ->
+            "24px"
+
+        Recipe.Sm ->
+            "28px"
+
+        Recipe.Md ->
+            "36px"
+
+        Recipe.Lg ->
+            "40px"
+
+        Recipe.Xl ->
+            "48px"
+
+
+schemeColor : Recipe.ColorScheme -> String
+schemeColor scheme =
+    "var(--" ++ Styles.schemeVar scheme ++ ")"
+
+
+{-| Attributes for the box around a calendar. -}
+calendarFrame : Look -> List (Html.Attribute msg)
+calendarFrame look =
+    [ Css.css
+        [ Css.property "display" "inline-flex"
+        , Css.property "flex-direction" "column"
+        , Css.property "font-family" "var(--theme-font-family)"
+        , Styles.fontForSize look.size
+        , Styles.radiusForSize look.size
+        , Css.property "background-color" "var(--theme-bg)"
+        , Css.property "border" "1px solid var(--theme-border)"
+        , Css.property "padding" "var(--theme-spacing-sm)"
+        , Css.property "color" "var(--theme-fg)"
+        ]
+    ]
+
+
+{-| Day renderer for `DateUi.Calendar` (single selection). -}
+singleDay :
+    Look
+    -> { date : Date, isToday : Bool, isSelected : Bool, isFocused : Bool, isDisabled : Bool, isOutsideMonth : Bool }
+    -> List (Html.Attribute msg)
+    -> Html.Html msg
+singleDay look info =
+    dayCell look
+        { date = info.date
+        , highlight =
+            if info.isSelected then
+                Solid
+
+            else
+                Plain
+        , isToday = info.isToday
+        , isFocused = info.isFocused
+        , isDisabled = info.isDisabled
+        , isOutsideMonth = info.isOutsideMonth
+        }
+
+
+{-| Day renderer for `DateUi.RangeCalendar`: solid range ends, subtle fill
+between. -}
+rangeDay :
+    Look
+    ->
+        { date : Date
+        , isToday : Bool
+        , isRangeStart : Bool
+        , isRangeEnd : Bool
+        , isInRange : Bool
+        , isFocused : Bool
+        , isDisabled : Bool
+        , isOutsideMonth : Bool
+        }
+    -> List (Html.Attribute msg)
+    -> Html.Html msg
+rangeDay look info =
+    dayCell look
+        { date = info.date
+        , highlight =
+            if info.isRangeStart || info.isRangeEnd then
+                Solid
+
+            else if info.isInRange then
+                Subtle
+
+            else
+                Plain
+        , isToday = info.isToday
+        , isFocused = info.isFocused
+        , isDisabled = info.isDisabled
+        , isOutsideMonth = info.isOutsideMonth
+        }
+
+
+type Highlight
+    = Solid
+    | Subtle
+    | Plain
+
+
+{-| The grid table. The focus ring follows the logical focus
+(`data-focused`) while focus is inside the grid, because date-ui moves the
+roving `tabindex` but not DOM focus. -}
+renderGrid : Look -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+renderGrid look attrs rows =
+    Html.table
+        (attrs
+            ++ [ Css.css
+                    [ Css.property "border-collapse" "separate"
+                    , Css.property "border-spacing" "1px"
+                    , Css.property "outline" "none"
+                    , Css.nested "&:focus-within td[data-focused=\"true\"]"
+                        [ Css.property "outline" ("2px solid " ++ schemeColor look.colorScheme)
+                        , Css.property "outline-offset" "1px"
+                        ]
+                    , Css.nested "& td:focus" [ Css.property "outline" "none" ]
+                    ]
+               ]
+        )
+        [ Html.tbody [] rows ]
+
+
+{-| The month header: previous button, month and year, next button. -}
+renderHeader :
+    Look
+    -> { month : String, year : Int }
+    -> List (Html.Attribute msg)
+    -> Html.Html msg
+    -> Html.Html msg
+    -> Html.Html msg
+renderHeader look info attrs prevBtn nextBtn =
+    Html.div
+        (attrs
+            ++ [ Css.css
+                    [ Css.property "display" "flex"
+                    , Css.property "align-items" "center"
+                    , Css.property "justify-content" "space-between"
+                    , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
+                    , Css.property "margin-bottom" "var(--theme-spacing-xs)"
+                    , Css.nested "& button"
+                        [ Css.property "background" "none"
+                        , Css.property "border" "none"
+                        , Css.property "cursor" "pointer"
+                        , Css.property "color" "var(--theme-fg)"
+                        , Css.property "font-size" "1.25em"
+                        , Css.property "padding" "var(--theme-spacing-xs)"
+                        , Css.property "line-height" "1"
+                        , Css.property "border-radius" "var(--theme-radius-sm)"
+                        , Css.property "transition" "var(--theme-transition-fast)"
+                        ]
+                    , Css.nested "& button:hover"
+                        [ Css.property "background-color" "var(--theme-bg-hover)" ]
+                    , Css.nested "& button:focus-visible"
+                        [ Css.property "outline" ("2px solid " ++ schemeColor look.colorScheme)
+                        , Css.property "outline-offset" "2px"
+                        ]
+                    ]
+               ]
+        )
+        [ prevBtn
+        , Html.span
+            [ Attr.attribute "aria-live" "polite"
+            , Css.css [ Css.property "font-weight" "var(--theme-font-weight-semibold)" ]
+            ]
+            [ Html.text (info.month ++ " " ++ String.fromInt info.year) ]
+        , nextBtn
+        ]
+
+
+{-| A weekday column header. -}
+renderWeekday : Look -> String -> Html.Html msg
+renderWeekday look label =
+    Html.th
+        [ Attr.attribute "role" "columnheader"
+        , Attr.attribute "abbr" label
+        , Css.css
+            [ Css.property "width" (cellSize look.size)
+            , Css.property "padding" "var(--theme-spacing-xs) 0"
+            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+            , Css.property "color" "var(--theme-fg-muted)"
+            , Css.property "font-size" "0.85em"
+            , Css.property "text-align" "center"
+            ]
+        ]
+        [ Html.text label ]
+
+
+{-| A day cell, marked `Solid` (selected, range ends), `Subtle` (inside a
+range) or `Plain`. -}
+dayCell :
+    Look
+    ->
+        { date : Date
+        , highlight : Highlight
+        , isToday : Bool
+        , isFocused : Bool
+        , isDisabled : Bool
+        , isOutsideMonth : Bool
+        }
+    -> List (Html.Attribute msg)
+    -> Html.Html msg
+dayCell look info attrs =
+    let
+        ( bg, fg ) =
+            case info.highlight of
+                Solid ->
+                    ( schemeColor look.colorScheme, "var(--" ++ Styles.schemeFgVar look.colorScheme ++ ")" )
+
+                Subtle ->
+                    ( "var(--" ++ Styles.schemeSubtleVar look.colorScheme ++ ")", "var(--theme-fg)" )
+
+                Plain ->
+                    ( "transparent"
+                    , if info.isOutsideMonth then
+                        "var(--theme-fg-muted)"
+
+                      else
+                        "var(--theme-fg)"
+                    )
+
+        hoverBg =
+            if info.highlight == Solid then
+                "var(--" ++ Styles.schemeHoverVar look.colorScheme ++ ")"
+
+            else
+                "var(--theme-bg-hover)"
+    in
+    Html.td
+        (attrs
+            ++ [ Attr.attribute "data-focused" (boolStr info.isFocused)
+               , Attr.attribute "data-today" (boolStr info.isToday)
+               , Css.css
+                    ([ Css.property "width" (cellSize look.size)
+                     , Css.property "height" (cellSize look.size)
+                     , Css.property "text-align" "center"
+                     , Css.property "vertical-align" "middle"
+                     , Css.property "border-radius" "var(--theme-radius-full)"
+                     , Css.property "background-color" bg
+                     , Css.property "color" fg
+                     , Css.property "transition" "var(--theme-transition-fast)"
+                     , Css.property "user-select" "none"
+                     ]
+                        ++ (if info.isToday then
+                                [ Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                                , Css.property "box-shadow" ("inset 0 0 0 1px " ++ schemeColor look.colorScheme)
+                                ]
+
+                            else
+                                []
+                           )
+                        ++ (if info.isDisabled then
+                                [ Css.property "opacity" "0.4"
+                                , Css.property "cursor" "not-allowed"
+                                ]
+
+                            else
+                                [ Css.property "cursor" "pointer"
+                                , Css.hover [ Css.property "background-color" hoverBg ]
+                                ]
+                           )
+                    )
+               ]
+        )
+        [ Html.text (String.fromInt (Date.day info.date)) ]
+
+
+{-| The bordered box around date or time segments. -}
+renderSegmentContainer : Look -> List (Html.Attribute msg) -> List (Html.Attribute msg) -> List (Html.Html msg) -> Html.Html msg
+renderSegmentContainer look extra attrs segments =
+    Html.div
+        (attrs
+            ++ [ Css.css
+                    [ Css.property "display" "inline-flex"
+                    , Css.property "align-items" "center"
+                    , Css.property "gap" "2px"
+                    , Styles.fontForSize look.size
+                    , Styles.radiusForSize look.size
+                    , Css.batch (Styles.paddingForSize look.size)
+                    , Css.property "font-family" "var(--theme-font-family-mono)"
+                    , Css.property "background-color" "var(--theme-bg)"
+                    , Css.property "color" "var(--theme-fg)"
+                    , Css.property "border" "1px solid var(--theme-border)"
+                    , Css.nested "&:focus-within"
+                        [ Css.property "border-color" (schemeColor look.colorScheme) ]
+                    ]
+               ]
+            ++ extra
+        )
+        segments
+
+
+{-| One editable segment, preceded by the separator `separatorBefore`
+gives for it (hidden from assistive tech, outside the spinbutton). -}
+renderSegment :
+    Look
+    -> (Segment.Segment -> Maybe String)
+    -> { segment : Segment.Segment, value : String, isFocused : Bool }
+    -> List (Html.Attribute msg)
+    -> Html.Html msg
+renderSegment look separatorBefore info attrs =
+    let
+        segmentView =
+            segmentSpan look info attrs
+    in
+    case separatorBefore info.segment of
+        Just sep ->
+            Html.span [ Css.css [ Css.property "display" "contents" ] ]
+                [ Html.span
+                    [ Attr.attribute "aria-hidden" "true"
+                    , Css.css [ Css.property "color" "var(--theme-fg-muted)" ]
+                    ]
+                    [ Html.text sep ]
+                , segmentView
+                ]
+
+        Nothing ->
+            segmentView
+
+
+segmentSpan : Look -> { a | value : String } -> List (Html.Attribute msg) -> Html.Html msg
+segmentSpan look info attrs =
+    Html.span
+        (attrs
+            ++ [ Css.css
+                    [ Css.property "padding" "0 2px"
+                    , Css.property "border-radius" "var(--theme-radius-sm)"
+                    , Css.property "outline" "none"
+                    , Css.property "cursor" "text"
+                    , Css.property "font-variant-numeric" "tabular-nums"
+                    , Css.focus
+                        [ Css.property "background-color" (schemeColor look.colorScheme)
+                        , Css.property "color" ("var(--" ++ Styles.schemeFgVar look.colorScheme ++ ")")
+                        ]
+                    ]
+               ]
+        )
+        [ Html.text info.value ]
+
+
+{-| The read-only combobox field that opens a picker. -}
+renderPickerField : Look -> { value : String, isOpen : Bool, placeholder : String } -> List (Html.Attribute msg) -> Html.Html msg
+renderPickerField look info attrs =
+    Html.input
+        (attrs
+            ++ [ Attr.type_ "text"
+               , Attr.readonly True
+               , Attr.value info.value
+               , Attr.placeholder info.placeholder
+               , Css.css
+                    (Styles.inputBase look.size
+                        ++ [ Css.property "cursor" "pointer"
+                           , Css.focusVisible
+                                [ Css.property "outline" ("2px solid " ++ schemeColor look.colorScheme)
+                                , Css.property "outline-offset" "2px"
+                                ]
+                           ]
+                    )
+               ]
+        )
+        []
+
+
+{-| The popover panel holding the calendar. -}
+renderPopover : Look -> List (Html.Attribute msg) -> Html.Html msg -> Html.Html msg
+renderPopover look attrs child =
+    Html.div
+        (attrs
+            ++ [ Css.css
+                    [ Css.property "position" "absolute"
+                    , Css.property "top" "calc(100% + var(--theme-spacing-xs))"
+                    , Css.property "left" "0"
+                    , Css.property "z-index" "40"
+                    , Css.property "padding" "var(--theme-spacing-sm)"
+                    , Css.property "background-color" "var(--theme-bg)"
+                    , Css.property "color" "var(--theme-fg)"
+                    , Css.property "border" "1px solid var(--theme-border)"
+                    , Css.property "border-radius" "var(--theme-radius-md)"
+                    , Css.property "box-shadow" "var(--theme-shadow-lg)"
+                    , Css.property "font-family" "var(--theme-font-family)"
+                    , Styles.fontForSize look.size
+                    ]
+               ]
+        )
+        [ child ]
+
+
+{-| Positioning context for a picker so its popover sits under the field. -}
+pickerWrapper : List (Html.Attribute msg) -> Html.Html msg -> Html.Html msg
+pickerWrapper attrs child =
+    Html.div
+        (Css.css
+            [ Css.property "position" "relative"
+            , Css.property "display" "inline-block"
+            ]
+            :: attrs
+        )
+        [ child ]
+
+
+boolStr : Bool -> String
+boolStr b =
+    if b then
+        "true"
+
+    else
+        "false"

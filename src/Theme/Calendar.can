@@ -1,14 +1,33 @@
 module Theme.Calendar exposing
-    ( Attribute, view
+    ( State, Msg, OutMsg, Config
+    , config, init, update
+    , focusedDate, displayedMonth, selectedDate
+    , Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , firstDayOfWeek
     , htmlAttributes
     )
 
-{-| Themed calendar component. Renders a month-view grid of day cells with
-navigation buttons, styled with CSS custom properties from the theme provider.
-No Theme record is needed.
+{-| Themed month calendar over `DateUi.Calendar`, which owns the state, the
+WAI-ARIA grid keyboard model (arrows, Page Up/Down, Home/End, Enter/Space),
+`role="grid"`/`gridcell` and `aria-selected`. This module only themes the
+header, weekday row and day cells.
+
+    Theme.Calendar.init { focused = today }
+    Theme.Calendar.view CalendarMsg (Theme.Calendar.config "due" today) [ Theme.Calendar.sm ] model.calendar
+
+    -- in update
+    case Theme.Calendar.update (Theme.Calendar.config "due" today) msg model.calendar of
+        ( calendar, Just (DateUi.Calendar.DateSelected date) ) -> ...
+        ( calendar, Nothing ) -> ...
+
+Set `weekStart`, `minDate`, `maxDate` or translated labels on the
+`Config` record (`{ cfg | weekStart = Time.Mon }`).
+
+# TEA (delegated to DateUi.Calendar)
+@docs State, Msg, OutMsg, Config
+@docs config, init, update
+@docs focusedDate, displayedMonth, selectedDate
 
 # View
 @docs Attribute, view
@@ -19,48 +38,115 @@ No Theme record is needed.
 # Color Scheme
 @docs primary, secondary, accent, neutral, success, warning, danger
 
-# Options
-@docs firstDayOfWeek
-
 # HTML
 @docs htmlAttributes
 -}
 
-import Css
+import Date exposing (Date)
 import Html
-import Html.Attributes as Attr
+import Theme.Internal.DateParts as DateParts
 import Theme.Recipe as Recipe
-import Theme.Styles as Styles
+import DateUi.Calendar
+import Time
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque calendar state. See `DateUi.Calendar.State`. -}
+type alias State =
+    DateUi.Calendar.State
+
+
+{-| Calendar messages. See `DateUi.Calendar.Msg`. -}
+type alias Msg =
+    DateUi.Calendar.Msg
+
+
+{-| `DateSelected date`. See `DateUi.Calendar.OutMsg`. -}
+type alias OutMsg =
+    DateUi.Calendar.OutMsg
+
+
+{-| `{ id, today, minDate, maxDate, weekStart, monthLabels, weekdayLabels }`. See `DateUi.Calendar.Config`. -}
+type alias Config =
+    DateUi.Calendar.Config
+
+
+{-| A config with no date bounds, Sunday first and English labels. -}
+config : String -> Date -> Config
+config id today =
+    { id = id
+    , today = today
+    , minDate = Nothing
+    , maxDate = Nothing
+    , weekStart = Time.Sun
+    , monthLabels = DateUi.Calendar.defaultMonthLabels
+    , weekdayLabels = DateUi.Calendar.defaultWeekdayLabels
+    }
+
+
+{-| Initialize focused on a date; that month is displayed. -}
+init : { focused : Date } -> State
+init =
+    DateUi.Calendar.init
+
+
+{-| Process a calendar message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    DateUi.Calendar.update
+
+
+{-| The date holding keyboard focus. -}
+focusedDate : State -> Date
+focusedDate =
+    DateUi.Calendar.focusedDate
+
+
+{-| First day of the displayed month. -}
+displayedMonth : State -> Date
+displayedMonth =
+    DateUi.Calendar.displayedMonth
+
+
+{-| The selected date, if any. -}
+selectedDate : State -> Maybe Date
+selectedDate =
+    DateUi.Calendar.selectedDate
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed calendar. -}
+{-| Opaque attribute for the calendar's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
-    , startDay : Int
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
-    , startDay = 0
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
+
+
+look : Settings msg -> DateParts.Look
+look settings =
+    { size = settings.size, colorScheme = settings.colorScheme }
 
 
 -- SIZE
@@ -141,20 +227,10 @@ danger =
     Attribute (\c -> { c | colorScheme = Recipe.Danger })
 
 
--- OPTIONS
-
-
-{-| Set the first day of the week as an integer (0 = Sunday, 1 = Monday).
-Defaults to 0 (Sunday). -}
-firstDayOfWeek : Int -> Attribute msg
-firstDayOfWeek day =
-    Attribute (\c -> { c | startDay = day })
-
-
 -- HTML
 
 
-{-| Add raw HTML attributes to the calendar container. -}
+{-| Add raw HTML attributes to the calendar's outer element. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -163,303 +239,24 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed calendar for a given year and month (1-12). The third
-argument is the currently selected day (0 for no selection), and the fourth
-is the list of days in the month (1 through 28/29/30/31).
-
-    Theme.Calendar.view 2026 3 14
-        (List.range 1 31)
-        [ Theme.Calendar.primary ]
--}
-view : Int -> Int -> Int -> List Int -> List (Attribute msg) -> Html.Html msg
-view year month selectedDay days attrs =
+{-| Render the themed calendar. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
-        cellSize =
-            cellSizeForRecipeSize config.size
-
-        monthLabel =
-            monthName month ++ " " ++ String.fromInt year
-
-        weekDayHeaders =
-            rotateWeekDays config.startDay
+        l =
+            look settings
     in
-    Html.div
-        ([ Css.css
-            [ Css.property "display" "inline-flex"
-            , Css.property "flex-direction" "column"
-            , Css.property "font-family" "var(--theme-font-family)"
-            , Css.property "font-size" (Styles.fontForSize config.size)
-            , Css.property "background-color" "var(--theme-bg)"
-            , Css.property "border" "1px solid var(--theme-border)"
-            , Css.property "border-radius" (Styles.radiusForSize config.size)
-            , Css.property "padding" "var(--theme-spacing-sm)"
-            , Css.property "color" "var(--theme-fg)"
-            ]
-         , Attr.attribute "role" "grid"
-         , Attr.attribute "aria-label" monthLabel
-         ]
-            ++ config.htmlAttrs
-        )
-        [ viewHeader monthLabel
-        , viewWeekDayRow weekDayHeaders cellSize
-        , viewDayGrid config cellSize selectedDay days
+    Html.div (DateParts.calendarFrame l ++ settings.htmlAttrs)
+        [ DateUi.Calendar.view cfg
+            { toMsg = toMsg
+            , renderGrid = DateParts.renderGrid l
+            , renderHeader = DateParts.renderHeader l
+            , renderDay = DateParts.singleDay l
+            , renderWeekday = DateParts.renderWeekday l
+            }
+            state
         ]
 
-
-viewHeader : String -> Html.Html msg
-viewHeader label =
-    Html.div
-        [ Css.css
-            [ Css.property "display" "flex"
-            , Css.property "align-items" "center"
-            , Css.property "justify-content" "space-between"
-            , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
-            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
-            ]
-        ]
-        [ Html.button
-            [ Css.css
-                ([ Css.property "background" "none"
-                 , Css.property "border" "none"
-                 , Css.property "cursor" "pointer"
-                 , Css.property "color" "var(--theme-fg)"
-                 , Css.property "font-size" "1.25em"
-                 , Css.property "padding" "var(--theme-spacing-xs)"
-                 , Css.property "line-height" "1"
-                 , Css.property "border-radius" "var(--theme-radius-sm)"
-                 , Css.property "transition" "var(--theme-transition-fast)"
-                 , Css.hover
-                    [ Css.property "background-color" "var(--theme-bg-hover)" ]
-                 , Css.focusVisible
-                    [ Css.property "outline" "2px solid var(--theme-ring)"
-                    , Css.property "outline-offset" "2px"
-                    ]
-                 ]
-                )
-            , Attr.attribute "aria-label" "Previous month"
-            ]
-            [ Html.text "\u{2039}" ]
-        , Html.span
-            [ Css.css
-                [ Css.property "font-weight" "var(--theme-font-weight-semibold)" ]
-            , Attr.attribute "aria-live" "polite"
-            ]
-            [ Html.text label ]
-        , Html.button
-            [ Css.css
-                ([ Css.property "background" "none"
-                 , Css.property "border" "none"
-                 , Css.property "cursor" "pointer"
-                 , Css.property "color" "var(--theme-fg)"
-                 , Css.property "font-size" "1.25em"
-                 , Css.property "padding" "var(--theme-spacing-xs)"
-                 , Css.property "line-height" "1"
-                 , Css.property "border-radius" "var(--theme-radius-sm)"
-                 , Css.property "transition" "var(--theme-transition-fast)"
-                 , Css.hover
-                    [ Css.property "background-color" "var(--theme-bg-hover)" ]
-                 , Css.focusVisible
-                    [ Css.property "outline" "2px solid var(--theme-ring)"
-                    , Css.property "outline-offset" "2px"
-                    ]
-                 ]
-                )
-            , Attr.attribute "aria-label" "Next month"
-            ]
-            [ Html.text "\u{203A}" ]
-        ]
-
-
-viewWeekDayRow : List String -> String -> Html.Html msg
-viewWeekDayRow weekDays cellSize =
-    Html.div
-        [ Css.css
-            [ Css.property "display" "grid"
-            , Css.property "grid-template-columns" "repeat(7, 1fr)"
-            , Css.property "gap" "1px"
-            ]
-        , Attr.attribute "role" "row"
-        ]
-        (List.map
-            (\dayName ->
-                Html.div
-                    [ Css.css
-                        [ Css.property "text-align" "center"
-                        , Css.property "padding" "var(--theme-spacing-xs)"
-                        , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                        , Css.property "color" "var(--theme-fg-muted)"
-                        , Css.property "font-size" "0.85em"
-                        , Css.property "width" cellSize
-                        ]
-                    , Attr.attribute "role" "columnheader"
-                    , Attr.attribute "aria-label" dayName
-                    ]
-                    [ Html.text (String.left 2 dayName) ]
-            )
-            weekDays
-        )
-
-
-viewDayGrid : Config msg -> String -> Int -> List Int -> Html.Html msg
-viewDayGrid config cellSize selectedDay days =
-    let
-        accentVar =
-            Styles.schemeVar config.colorScheme
-
-        accentFgVar =
-            Styles.schemeFgVar config.colorScheme
-    in
-    Html.div
-        [ Css.css
-            [ Css.property "display" "grid"
-            , Css.property "grid-template-columns" "repeat(7, 1fr)"
-            , Css.property "gap" "1px"
-            ]
-        , Attr.attribute "role" "rowgroup"
-        ]
-        (List.map
-            (\day ->
-                let
-                    isSelected =
-                        day == selectedDay
-
-                    bgColor =
-                        if isSelected then
-                            "var(--" ++ accentVar ++ ")"
-                        else
-                            "transparent"
-
-                    textColor =
-                        if isSelected then
-                            "var(--" ++ accentFgVar ++ ")"
-                        else
-                            "var(--theme-fg)"
-                in
-                Html.button
-                    [ Css.css
-                        [ Css.property "width" cellSize
-                        , Css.property "height" cellSize
-                        , Css.property "display" "flex"
-                        , Css.property "align-items" "center"
-                        , Css.property "justify-content" "center"
-                        , Css.property "border" "none"
-                        , Css.property "border-radius" "var(--theme-radius-full)"
-                        , Css.property "background-color" bgColor
-                        , Css.property "color" textColor
-                        , Css.property "cursor" "pointer"
-                        , Css.property "font-family" "inherit"
-                        , Css.property "font-size" "inherit"
-                        , Css.property "transition" "var(--theme-transition-fast)"
-                        , Css.hover
-                            [ Css.property "background-color"
-                                (if isSelected then
-                                    "var(--" ++ Styles.schemeHoverVar config.colorScheme ++ ")"
-                                 else
-                                    "var(--theme-bg-hover)"
-                                )
-                            ]
-                        , Css.focusVisible
-                            [ Css.property "outline" "2px solid var(--theme-ring)"
-                            , Css.property "outline-offset" "2px"
-                            ]
-                        , Css.active
-                            [ Css.property "transform" "scale(0.95)" ]
-                        ]
-                    , Attr.attribute "role" "gridcell"
-                    , Attr.attribute "aria-selected" (boolStr isSelected)
-                    , Attr.attribute "aria-label" (String.fromInt day)
-                    ]
-                    [ Html.text (String.fromInt day) ]
-            )
-            days
-        )
-
-
--- INTERNAL HELPERS
-
-
-cellSizeForRecipeSize : Recipe.Size -> String
-cellSizeForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            "24px"
-
-        Recipe.Sm ->
-            "28px"
-
-        Recipe.Md ->
-            "36px"
-
-        Recipe.Lg ->
-            "40px"
-
-        Recipe.Xl ->
-            "48px"
-
-
-monthName : Int -> String
-monthName month =
-    case month of
-        1 ->
-            "January"
-
-        2 ->
-            "February"
-
-        3 ->
-            "March"
-
-        4 ->
-            "April"
-
-        5 ->
-            "May"
-
-        6 ->
-            "June"
-
-        7 ->
-            "July"
-
-        8 ->
-            "August"
-
-        9 ->
-            "September"
-
-        10 ->
-            "October"
-
-        11 ->
-            "November"
-
-        12 ->
-            "December"
-
-        _ ->
-            "Unknown"
-
-
-allWeekDays : List String
-allWeekDays =
-    [ "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" ]
-
-
-rotateWeekDays : Int -> List String
-rotateWeekDays startDay =
-    let
-        n =
-            modBy 7 startDay
-    in
-    List.drop n allWeekDays ++ List.take n allWeekDays
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"

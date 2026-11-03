@@ -2,13 +2,14 @@ module Theme.ColorSwatch exposing
     ( Attribute, view
     , xs, sm, md, lg, xl
     , rounded, square
-    , bordered
+    , bordered, label
     , htmlAttributes
     )
 
-{-| Themed color swatch component. Renders a small colored rectangle or
-circle displaying a specific color value, with a checkerboard background
-for transparency indication. Styling comes from CSS custom properties --
+{-| Themed color swatch over `ColorUi.ColorSwatch` (which supplies the
+`role="img"` element and its `aria-label`). Adds theme sizing, shape,
+border and a checkerboard behind translucent colors. The color is a
+`ColorUi.Internal.Channel.Color` (canopy/color's `Color.Rgba`). Styling comes from CSS custom properties --
 no Theme record needed.
 
 # View
@@ -21,7 +22,7 @@ no Theme record needed.
 @docs rounded, square
 
 # Visual
-@docs bordered
+@docs bordered, label
 
 # HTML
 @docs htmlAttributes
@@ -30,6 +31,8 @@ no Theme record needed.
 import Css
 import Html
 import Html.Attributes as Attr
+import ColorUi.ColorSwatch
+import ColorUi.Internal.Channel as Channel exposing (Color)
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
 
@@ -51,6 +54,7 @@ type alias Config msg =
     { size : Recipe.Size
     , shape : Shape
     , isBordered : Bool
+    , labelText : Maybe String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
@@ -60,6 +64,7 @@ defaultConfig =
     { size = Recipe.Md
     , shape = Rounded
     , isBordered = True
+    , labelText = Nothing
     , htmlAttrs = []
     }
 
@@ -126,6 +131,12 @@ bordered value =
     Attribute (\c -> { c | isBordered = value })
 
 
+{-| Accessible label. Defaults to "Color swatch: #rrggbb". -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = Just text })
+
+
 -- HTML
 
 
@@ -138,13 +149,11 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color swatch. Takes the color value as a CSS color
-string and a list of attributes.
+{-| Render a themed color swatch.
 
-    Theme.ColorSwatch.view "#3b82f6" []
-    Theme.ColorSwatch.view "rgba(59, 130, 246, 0.5)" [ ColorSwatch.lg ]
+    Theme.ColorSwatch.view { red = 0.23, green = 0.51, blue = 0.96, alpha = 1 } []
 -}
-view : String -> List (Attribute msg) -> Html.Html msg
+view : Color -> List (Attribute msg) -> Html.Html msg
 view color attrs =
     let
         config =
@@ -153,19 +162,13 @@ view color attrs =
         swatchSize =
             swatchSizeForRecipeSize config.size
 
-        borderRadius =
+        radius =
             case config.shape of
                 Rounded ->
-                    Styles.radiusForSize config.size
+                    "var(--" ++ Styles.radiusVarForSize config.size ++ ")"
 
                 Square ->
                     "0"
-
-        borderStyle =
-            if config.isBordered then
-                "1px solid var(--theme-border)"
-            else
-                "none"
     in
     Html.div
         ([ Css.css
@@ -173,34 +176,32 @@ view color attrs =
             , Css.property "display" "inline-block"
             , Css.property "width" swatchSize
             , Css.property "height" swatchSize
-            , Css.property "border-radius" borderRadius
-            , Css.property "border" borderStyle
+            , Css.property "border-radius" radius
             , Css.property "overflow" "hidden"
             , Css.property "flex-shrink" "0"
+            , Css.property "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
+            , Css.property "background-size" "8px 8px"
+            , Css.property "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
             ]
-         , Attr.attribute "role" "img"
-         , Attr.attribute "aria-label" ("Color swatch: " ++ color)
          ]
             ++ config.htmlAttrs
         )
-        [ Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "inset" "0"
-                , Css.property "background-image" "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
-                , Css.property "background-size" "8px 8px"
-                , Css.property "background-position" "0 0, 0 4px, 4px -4px, -4px 0"
-                ]
+        [ ColorUi.ColorSwatch.view
+            { color = color
+            , label = Maybe.withDefault ("Color swatch: " ++ Channel.colorToHex color) config.labelText
+            }
+            [ Attr.style "display" "block"
+            , Attr.style "width" "100%"
+            , Attr.style "height" "100%"
+            , Attr.style "border-radius" radius
+            , Attr.style "box-sizing" "border-box"
+            , Attr.style "border"
+                (if config.isBordered then
+                    "1px solid var(--theme-border)"
+                 else
+                    "none"
+                )
             ]
-            []
-        , Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "inset" "0"
-                , Css.property "background-color" color
-                ]
-            ]
-            []
         ]
 
 

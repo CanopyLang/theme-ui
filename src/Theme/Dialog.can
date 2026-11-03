@@ -1,14 +1,32 @@
 module Theme.Dialog exposing
-    ( Attribute, view
+    ( State, Msg, OutMsg, Config
+    , init, update, updateWithCmds, open, close, isOpen
+    , Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , title, closable
+    , title, description, triggerLabel, closable
     , htmlAttributes
     )
 
-{-| Themed dialog/modal component. Renders a centered overlay dialog with
-a backdrop, title bar, content area, and optional close button. Styling
-is driven entirely by CSS custom properties — no Theme record needed.
+{-| Themed dialog. Behaviour (WAI-ARIA dialog pattern, Escape to close,
+overlay click, focus trap via `updateWithCmds`) comes from `Ui.Dialog`;
+this module only supplies the themed trigger, backdrop and panel.
+`State`, `Msg`, `OutMsg`, `Config`, `init`, `update`, `updateWithCmds`,
+`open`, `close` and `isOpen` are re-exported so consumers only import
+`Theme.Dialog`.
+
+    init : Theme.Dialog.State
+    init =
+        Theme.Dialog.init
+            { id = "confirm", modal = True, closeOnOverlayClick = True, closeOnEscape = True }
+
+    Theme.Dialog.view "confirm" DialogMsg
+        [ Html.p [] [ Html.text "Are you sure?" ] ]
+        [ Theme.Dialog.title "Confirm", Theme.Dialog.triggerLabel "Delete" ]
+        model.dialog
+
+# State
+@docs State, Msg, OutMsg, Config, init, update, updateWithCmds, open, close, isOpen
 
 # View
 @docs Attribute, view
@@ -20,7 +38,7 @@ is driven entirely by CSS custom properties — no Theme record needed.
 @docs primary, secondary, accent, neutral, success, warning, danger
 
 # Options
-@docs title, closable
+@docs title, description, triggerLabel, closable
 
 # HTML
 @docs htmlAttributes
@@ -31,6 +49,67 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Dialog
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque dialog state. See `Ui.Dialog.State`. -}
+type alias State =
+    Ui.Dialog.State
+
+
+{-| Dialog messages. See `Ui.Dialog.Msg`. -}
+type alias Msg =
+    Ui.Dialog.Msg
+
+
+{-| Outgoing messages (`Closed`). See `Ui.Dialog.OutMsg`. -}
+type alias OutMsg =
+    Ui.Dialog.OutMsg
+
+
+{-| Behaviour configuration. See `Ui.Dialog.Config`. The `id` must match
+the id passed to `view`. -}
+type alias Config =
+    Ui.Dialog.Config
+
+
+{-| Initialize dialog state (closed). -}
+init : Config -> State
+init =
+    Ui.Dialog.init
+
+
+{-| Process a dialog message. -}
+update : Msg -> State -> ( State, Maybe OutMsg )
+update =
+    Ui.Dialog.update
+
+
+{-| Like `update`, but also returns the focus-trap / focus-return `Cmd`. -}
+updateWithCmds : Msg -> State -> ( State, Maybe OutMsg, Cmd Msg )
+updateWithCmds =
+    Ui.Dialog.updateWithCmds
+
+
+{-| Open the dialog programmatically. -}
+open : State -> State
+open =
+    Ui.Dialog.open
+
+
+{-| Close the dialog programmatically. -}
+close : State -> State
+close =
+    Ui.Dialog.close
+
+
+{-| Whether the dialog is open. -}
+isOpen : State -> Bool
+isOpen =
+    Ui.Dialog.isOpen
 
 
 -- ATTRIBUTE
@@ -38,29 +117,33 @@ import Theme.Styles as Styles
 
 {-| Opaque attribute for configuring a themed dialog. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
     , titleText : Maybe String
+    , descriptionText : Maybe String
+    , triggerText : String
     , isClosable : Bool
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
     , colorScheme = Recipe.Neutral
     , titleText = Nothing
+    , descriptionText = Nothing
+    , triggerText = "Open"
     , isClosable = True
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
+applyAttr : Attribute msg -> Settings msg -> Settings msg
 applyAttr (Attribute f) config =
     f config
 
@@ -152,6 +235,18 @@ title text =
     Attribute (\c -> { c | titleText = Just text })
 
 
+{-| Set a description, announced via `aria-describedby`. -}
+description : String -> Attribute msg
+description text =
+    Attribute (\c -> { c | descriptionText = Just text })
+
+
+{-| Set the trigger button label. Defaults to `"Open"`. -}
+triggerLabel : String -> Attribute msg
+triggerLabel text =
+    Attribute (\c -> { c | triggerText = text })
+
+
 {-| Whether the dialog shows a close button. Enabled by default. -}
 closable : Bool -> Attribute msg
 closable value =
@@ -170,148 +265,159 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed dialog. Takes whether the dialog is open,
-the body content, and a list of attributes. When closed, renders nothing.
-
-    Theme.Dialog.view True
-        [ Html.p [] [ Html.text "Are you sure?" ] ]
-        [ Theme.Dialog.title "Confirm"
-        , Theme.Dialog.closable True
-        ]
+{-| Render a themed dialog: its trigger button and, while open, the
+backdrop and panel. Takes the dialog id (must match `Config.id`), a
+message wrapper, the body content, attributes and the state.
 -}
-view : Bool -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
-view isOpen children attrs =
-    if not isOpen then
-        Html.text ""
-    else
-        let
-            config =
-                List.foldl applyAttr defaultConfig attrs
+view : String -> (Msg -> msg) -> List (Html.Html msg) -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg children attrs state =
+    let
+        config =
+            List.foldl applyAttr defaultSettings attrs
 
-            closeBtn =
-                if config.isClosable then
-                    [ Html.button
-                        [ Css.css
-                            ([ Css.property "background" "none"
-                             , Css.property "border" "none"
-                             , Css.property "color" "var(--theme-fg-muted)"
-                             , Css.property "cursor" "pointer"
-                             , Css.property "font-size" "1.25em"
-                             , Css.property "line-height" "1"
-                             , Css.property "padding" "var(--theme-spacing-xs)"
-                             , Css.property "border-radius" "var(--theme-radius-sm)"
-                             , Css.property "transition" "var(--theme-transition-fast)"
-                             ]
-                                ++ [ Css.hover
-                                        [ Css.property "background-color" "var(--theme-bg-muted)" ]
-                                   ]
-                                ++ Styles.focusRing
-                            )
-                        , Attr.attribute "aria-label" "Close dialog"
-                        ]
-                        [ Html.text "\u{00D7}" ]
-                    ]
-                else
-                    []
+        simpleAttrs =
+            [ Ui.Dialog.simpleOnMsg toMsg
+            , Ui.Dialog.simpleTitle (Maybe.withDefault "" config.titleText)
+            , Ui.Dialog.simpleContent (Html.div [ Css.css (bodyStyles config) ] children)
+            , Ui.Dialog.simpleRenderTrigger (\a -> Html.button (a ++ [ Css.css (triggerStyles config) ]) [ Html.text config.triggerText ])
+            , Ui.Dialog.simpleRenderOverlay (\a -> Html.div (a ++ [ Css.css overlayStyles ]) [])
+            , Ui.Dialog.simpleRenderPanel (\a c -> Html.div (a ++ [ Css.css (panelStyles config) ] ++ config.htmlAttrs) c)
+            , Ui.Dialog.simpleRenderTitle (viewTitle config)
+            , Ui.Dialog.simpleRenderDescription (viewDescription config)
+            , Ui.Dialog.simpleRenderCloseButton viewCloseButton
+            ]
+                ++ (case config.descriptionText of
+                        Just d ->
+                            [ Ui.Dialog.simpleDescription d ]
 
-            titleElement =
-                case config.titleText of
-                    Just text ->
-                        [ Html.div
-                            [ Css.css
-                                [ Css.property "display" "flex"
-                                , Css.property "align-items" "center"
-                                , Css.property "justify-content" "space-between"
-                                , Css.property "padding" (dialogPaddingForSize config.size)
-                                , Css.property "border-bottom" "1px solid var(--theme-border)"
-                                ]
-                            ]
-                            ([ Html.h2
-                                [ Css.css
-                                    [ Css.property "margin" "0"
-                                    , Styles.fontForSize (nextSize config.size)
-                                    , Css.property "font-weight" "var(--theme-font-weight-semibold)"
-                                    , Css.property "color" "var(--theme-fg)"
-                                    , Css.property "line-height" "var(--theme-line-height-tight)"
-                                    ]
-                                ]
-                                [ Html.text text ]
-                             ]
-                                ++ closeBtn
-                            )
-                        ]
-
-                    Nothing ->
-                        if config.isClosable then
-                            [ Html.div
-                                [ Css.css
-                                    [ Css.property "display" "flex"
-                                    , Css.property "justify-content" "flex-end"
-                                    , Css.property "padding" "var(--theme-spacing-xs) var(--theme-spacing-sm)"
-                                    ]
-                                ]
-                                closeBtn
-                            ]
-                        else
+                        Nothing ->
                             []
+                   )
+                ++ (if config.isClosable then
+                        [ Ui.Dialog.simpleShowCloseButton ]
+                    else
+                        []
+                   )
+    in
+    Ui.Dialog.simple id simpleAttrs state
 
-            bodyElement =
-                Html.div
-                    [ Css.css
-                        [ Css.property "padding" (dialogPaddingForSize config.size)
-                        , Styles.fontForSize config.size
-                        , Css.property "color" "var(--theme-fg)"
-                        , Css.property "line-height" "var(--theme-line-height-normal)"
-                        ]
-                    ]
-                    children
-        in
-        Html.div
-            [ Css.css
-                [ Css.property "position" "fixed"
-                , Css.property "inset" "0"
-                , Css.property "z-index" "9999"
-                , Css.property "display" "flex"
-                , Css.property "align-items" "center"
-                , Css.property "justify-content" "center"
-                ]
-            , Attr.attribute "role" "dialog"
-            , Attr.attribute "aria-modal" "true"
-            , Attr.attribute "aria-label"
-                (case config.titleText of
-                    Just text ->
-                        text
 
-                    Nothing ->
-                        "Dialog"
+viewTitle : Settings msg -> List (Html.Attribute msg) -> Html.Html msg
+viewTitle config a =
+    case config.titleText of
+        Just text ->
+            Html.h2
+                (a
+                    ++ [ Css.css
+                            [ Css.property "margin" "0"
+                            , Css.property "padding" (dialogPaddingForSize config.size)
+                            , Css.property "padding-right" "3rem"
+                            , Css.property "border-bottom" "1px solid var(--theme-border)"
+                            , Css.property "border-top" ("3px solid var(--" ++ Styles.schemeVar config.colorScheme ++ ")")
+                            , Styles.fontForSize (nextSize config.size)
+                            , Css.property "font-weight" "var(--theme-font-weight-semibold)"
+                            , Css.property "color" "var(--theme-fg)"
+                            , Css.property "line-height" "var(--theme-line-height-tight)"
+                            ]
+                       ]
                 )
-            ]
-            [ Html.div
-                [ Css.css
-                    [ Css.property "position" "absolute"
-                    , Css.property "inset" "0"
-                    , Css.property "background-color" "rgba(0, 0, 0, 0.5)"
+                [ Html.text text ]
+
+        Nothing ->
+            Html.text ""
+
+
+viewDescription : Settings msg -> List (Html.Attribute msg) -> Html.Html msg
+viewDescription config a =
+    Html.p
+        (a
+            ++ [ Css.css
+                    [ Css.property "margin" "0"
+                    , Css.property "padding" (dialogPaddingForSize config.size)
+                    , Css.property "padding-bottom" "0"
+                    , Css.property "color" "var(--theme-fg-muted)"
+                    , Styles.fontForSize config.size
                     ]
-                , Attr.attribute "aria-hidden" "true"
-                ]
-                []
-            , Html.div
-                ([ Css.css
-                    [ Css.property "position" "relative"
-                    , Css.property "background-color" "var(--theme-bg)"
-                    , Styles.radiusForSize config.size
-                    , Css.property "box-shadow" "var(--theme-shadow-xl)"
-                    , Css.property "max-width" (dialogWidthForSize config.size)
-                    , Css.property "width" "100%"
-                    , Css.property "max-height" "90vh"
-                    , Css.property "overflow-y" "auto"
-                    , Css.property "font-family" "var(--theme-font-family)"
-                    ]
-                 ]
-                    ++ config.htmlAttrs
-                )
-                (titleElement ++ [ bodyElement ])
-            ]
+               ]
+        )
+        [ Html.text (Maybe.withDefault "" config.descriptionText) ]
+
+
+viewCloseButton : List (Html.Attribute msg) -> Html.Html msg
+viewCloseButton a =
+    Html.button
+        (a
+            ++ [ Css.css
+                    ([ Css.property "position" "absolute"
+                     , Css.property "top" "var(--theme-spacing-sm)"
+                     , Css.property "right" "var(--theme-spacing-sm)"
+                     , Css.property "background" "none"
+                     , Css.property "border" "none"
+                     , Css.property "color" "var(--theme-fg-muted)"
+                     , Css.property "cursor" "pointer"
+                     , Css.property "font-size" "1.25em"
+                     , Css.property "line-height" "1"
+                     , Css.property "padding" "var(--theme-spacing-xs)"
+                     , Css.property "border-radius" "var(--theme-radius-sm)"
+                     , Css.property "transition" "var(--theme-transition-fast)"
+                     , Css.hover [ Css.property "background-color" "var(--theme-bg-muted)" ]
+                     ]
+                        ++ Styles.focusRing
+                    )
+               ]
+        )
+        [ Html.text "\u{00D7}" ]
+
+
+triggerStyles : Settings msg -> List Css.Style
+triggerStyles config =
+    [ Css.property "background-color" ("var(--" ++ Styles.schemeVar config.colorScheme ++ ")")
+    , Css.property "color" ("var(--" ++ Styles.schemeFgVar config.colorScheme ++ ")")
+    , Css.property "border" "none"
+    , Css.property "cursor" "pointer"
+    , Css.property "font-family" "var(--theme-font-family)"
+    , Styles.fontForSize config.size
+    , Styles.radiusForSize config.size
+    , Css.batch (Styles.paddingForSize config.size)
+    ]
+        ++ Styles.focusRing
+
+
+overlayStyles : List Css.Style
+overlayStyles =
+    [ Css.property "position" "fixed"
+    , Css.property "inset" "0"
+    , Css.property "z-index" "9998"
+    , Css.property "background-color" "rgba(0, 0, 0, 0.5)"
+    ]
+
+
+panelStyles : Settings msg -> List Css.Style
+panelStyles config =
+    [ Css.property "position" "fixed"
+    , Css.property "top" "50%"
+    , Css.property "left" "50%"
+    , Css.property "transform" "translate(-50%, -50%)"
+    , Css.property "z-index" "9999"
+    , Css.property "background-color" "var(--theme-bg)"
+    , Styles.radiusForSize config.size
+    , Css.property "box-shadow" "var(--theme-shadow-xl)"
+    , Css.property "max-width" (dialogWidthForSize config.size)
+    , Css.property "width" "calc(100% - 2rem)"
+    , Css.property "max-height" "90vh"
+    , Css.property "overflow-y" "auto"
+    , Css.property "font-family" "var(--theme-font-family)"
+    , Css.property "outline" "none"
+    ]
+
+
+bodyStyles : Settings msg -> List Css.Style
+bodyStyles config =
+    [ Css.property "padding" (dialogPaddingForSize config.size)
+    , Styles.fontForSize config.size
+    , Css.property "color" "var(--theme-fg)"
+    , Css.property "line-height" "var(--theme-line-height-normal)"
+    ]
 
 
 -- INTERNAL HELPERS

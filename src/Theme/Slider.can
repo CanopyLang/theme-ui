@@ -2,15 +2,23 @@ module Theme.Slider exposing
     ( Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , disabled, label
-    , minValue, maxValue, step
+    , disabled, hideLabel
+    , minValue, maxValue, step, largeStep, valueText
     , htmlAttributes
+    , State, Msg, OutMsg, init, update, value, setValue
     )
 
-{-| Themed range slider component. Renders a horizontal track with a
-draggable thumb for selecting a numeric value within a range. No Theme
-record is needed -- the component reads all styling from CSS custom
-properties set by the theme provider.
+{-| Themed range slider wrapping `Ui.Slider`. `Ui.Slider` owns the state,
+the `role="slider"` ARIA attributes and the keyboard behaviour (arrows,
+Page Up/Down, Home/End); this module only supplies the track, fill and
+thumb styling from the theme's CSS custom properties.
+
+    Theme.Slider.view "volume" "Volume" SliderMsg
+        [ Theme.Slider.maxValue 11 ]
+        model.volume
+
+    -- in update, pass the same attributes so min/max/step agree:
+    Theme.Slider.update [ Theme.Slider.maxValue 11 ] sliderMsg model.volume
 
 # View
 @docs Attribute, view
@@ -22,13 +30,16 @@ properties set by the theme provider.
 @docs primary, secondary, accent, neutral, success, warning, danger
 
 # State
-@docs disabled, label
+@docs disabled, hideLabel
 
 # Range
-@docs minValue, maxValue, step
+@docs minValue, maxValue, step, largeStep, valueText
 
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.Slider)
+@docs State, Msg, OutMsg, init, update, value, setValue
 -}
 
 import Css
@@ -36,6 +47,68 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Slider
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque slider state. See `Ui.Slider.State`. -}
+type alias State =
+    Ui.Slider.State
+
+
+{-| Slider messages. See `Ui.Slider.Msg`. -}
+type alias Msg =
+    Ui.Slider.Msg
+
+
+{-| `Changed value` when the value changes. See `Ui.Slider.OutMsg`. -}
+type alias OutMsg =
+    Ui.Slider.OutMsg
+
+
+{-| Initialize slider state.
+
+    Theme.Slider.init { value = 50 }
+-}
+init : { value : Float } -> State
+init =
+    Ui.Slider.init
+
+
+{-| Process a slider message. Pass the same attributes as `view` so the
+range and step used for clamping match what is rendered. -}
+update : List (Attribute msg) -> Msg -> State -> ( State, Maybe OutMsg )
+update attrs msg state =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
+    in
+    Ui.Slider.update
+        { id = ""
+        , min = config.min
+        , max = config.max
+        , step = config.stepValue
+        , largeStep = config.largeStepValue
+        , label = ""
+        , disabled = config.isDisabled
+        , valueText = config.valueText
+        }
+        msg
+        state
+
+
+{-| Current value. -}
+value : State -> Float
+value =
+    Ui.Slider.value
+
+
+{-| Set the value programmatically (clamped on the next `update`). -}
+setValue : Float -> State -> State
+setValue =
+    Ui.Slider.setValue
 
 
 -- ATTRIBUTE
@@ -50,10 +123,12 @@ type alias Config msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
     , isDisabled : Bool
-    , labelText : Maybe String
+    , showLabel : Bool
     , min : Float
     , max : Float
     , stepValue : Float
+    , largeStepValue : Float
+    , valueText : Maybe (Float -> String)
     , htmlAttrs : List (Html.Attribute msg)
     }
 
@@ -63,10 +138,12 @@ defaultConfig =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
     , isDisabled = False
-    , labelText = Nothing
+    , showLabel = True
     , min = 0.0
     , max = 100.0
     , stepValue = 1.0
+    , largeStepValue = 10.0
+    , valueText = Nothing
     , htmlAttrs = []
     }
 
@@ -163,10 +240,11 @@ disabled =
     Attribute (\c -> { c | isDisabled = True })
 
 
-{-| Set a visible label above the slider. -}
-label : String -> Attribute msg
-label text =
-    Attribute (\c -> { c | labelText = Just text })
+{-| Hide the visible label and value read-out. The label is still the
+slider's accessible name (`aria-label`). -}
+hideLabel : Attribute msg
+hideLabel =
+    Attribute (\c -> { c | showLabel = False })
 
 
 -- RANGE
@@ -184,10 +262,22 @@ maxValue val =
     Attribute (\c -> { c | max = val })
 
 
-{-| Set the step increment. Defaults to 1. -}
+{-| Set the arrow-key step. Defaults to 1. -}
 step : Float -> Attribute msg
 step val =
     Attribute (\c -> { c | stepValue = val })
+
+
+{-| Set the Page Up/Down step. Defaults to 10. -}
+largeStep : Float -> Attribute msg
+largeStep val =
+    Attribute (\c -> { c | largeStepValue = val })
+
+
+{-| Format the value for `aria-valuetext` and the visible read-out. -}
+valueText : (Float -> String) -> Attribute msg
+valueText fn =
+    Attribute (\c -> { c | valueText = Just fn })
 
 
 -- HTML
@@ -202,21 +292,17 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed slider. Takes the current numeric value and a list
-of attributes. No Theme argument needed -- styling comes from the CSS
-cascade.
-
-    Theme.Slider.view 50.0
-        [ Theme.Slider.label "Volume"
-        , Theme.Slider.minValue 0
-        , Theme.Slider.maxValue 100
-        ]
--}
-view : Float -> List (Attribute msg) -> Html.Html msg
-view value attrs =
+{-| Render a themed slider: component id, label (the accessible name, also
+shown above the track unless `hideLabel`), message wrapper, attributes and
+state. -}
+view : String -> String -> (Msg -> msg) -> List (Attribute msg) -> State -> Html.Html msg
+view id label toMsg attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
+
+        current =
+            Ui.Slider.value state
 
         trackHeight =
             trackHeightForRecipeSize config.size
@@ -224,62 +310,76 @@ view value attrs =
         thumbSz =
             thumbSizeForRecipeSize config.size
 
-        borderRadius =
-            Styles.radiusForSize config.size
-
-        fontSize =
-            Styles.fontForSize config.size
-
-        schemeVarName =
-            Styles.schemeVar config.colorScheme
-
         accentColor =
-            "var(--" ++ schemeVarName ++ ")"
+            "var(--" ++ Styles.schemeVar config.colorScheme ++ ")"
 
         range =
             config.max - config.min
 
-        normalizedPos =
-            if range > 0 then
-                (value - config.min) / range * 100.0
-            else
-                0.0
-
         posStr =
-            String.fromFloat normalizedPos ++ "%"
+            String.fromFloat
+                (if range > 0 then
+                    clamp 0 100 ((current - config.min) / range * 100.0)
 
-        labelElement =
-            case config.labelText of
-                Just text ->
-                    [ Html.div
-                        [ Css.css
-                            [ Css.property "display" "flex"
-                            , Css.property "justify-content" "space-between"
-                            , Css.property "align-items" "center"
-                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
-                            ]
-                        ]
-                        [ Html.label
-                            [ Css.css
-                                [ fontSize
-                                , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                                , Css.property "color" "var(--theme-fg)"
-                                ]
-                            ]
-                            [ Html.text text ]
-                        , Html.span
-                            [ Css.css
-                                [ fontSize
-                                , Css.property "color" "var(--theme-fg-muted)"
-                                , Css.property "font-family" "var(--theme-font-family-mono)"
-                                ]
-                            ]
-                            [ Html.text (String.fromFloat value) ]
+                 else
+                    0.0
+                )
+                ++ "%"
+
+        display =
+            Maybe.withDefault String.fromFloat config.valueText current
+
+        labelRow =
+            if config.showLabel then
+                [ Html.div
+                    [ Css.css
+                        [ Css.property "display" "flex"
+                        , Css.property "justify-content" "space-between"
+                        , Css.property "align-items" "center"
+                        , Css.property "margin-bottom" "var(--theme-spacing-xs)"
                         ]
                     ]
+                    [ Html.span
+                        [ Attr.attribute "aria-hidden" "true"
+                        , Css.css
+                            [ Styles.fontForSize config.size
+                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                            , Css.property "color" "var(--theme-fg)"
+                            ]
+                        ]
+                        [ Html.text label ]
+                    , Html.span
+                        [ Attr.attribute "aria-hidden" "true"
+                        , Css.css
+                            [ Styles.fontForSize config.size
+                            , Css.property "color" "var(--theme-fg-muted)"
+                            , Css.property "font-family" "var(--theme-font-family-mono)"
+                            ]
+                        ]
+                        [ Html.text display ]
+                    ]
+                ]
 
-                Nothing ->
-                    []
+            else
+                []
+
+        simpleAttrs =
+            [ Ui.Slider.simpleOnMsg toMsg
+            , Ui.Slider.simpleMin config.min
+            , Ui.Slider.simpleMax config.max
+            , Ui.Slider.simpleStep config.stepValue
+            , Ui.Slider.simpleLargeStep config.largeStepValue
+            , Ui.Slider.simpleRenderTrack (themedTrack trackHeight accentColor posStr)
+            , Ui.Slider.simpleRenderThumb (themedThumb thumbSz accentColor posStr config.isDisabled)
+            ]
+                ++ (if config.isDisabled then [ Ui.Slider.simpleDisabled ] else [])
+                ++ (case config.valueText of
+                        Just fn ->
+                            [ Ui.Slider.simpleValueText fn ]
+
+                        Nothing ->
+                            []
+                   )
     in
     Html.div
         ([ Css.css
@@ -288,88 +388,85 @@ view value attrs =
              , Css.property "font-family" "inherit"
              , Css.property "width" "100%"
              ]
-             ++ (if config.isDisabled then
-                    [ Css.property "opacity" "0.5"
-                    , Css.property "pointer-events" "none"
-                    ]
-                 else
-                    []
-                )
+                ++ (if config.isDisabled then
+                        [ Css.property "opacity" "0.5"
+                        , Css.property "pointer-events" "none"
+                        ]
+
+                    else
+                        []
+                   )
             )
          ]
             ++ config.htmlAttrs
         )
-        (labelElement
+        (labelRow
             ++ [ Html.div
                     [ Css.css
-                        ([ Css.property "position" "relative"
-                         , Css.property "width" "100%"
-                         , Css.property "height" thumbSz
-                         , Css.property "display" "flex"
-                         , Css.property "align-items" "center"
-                         , Css.property "cursor"
-                            (if config.isDisabled then "not-allowed" else "pointer")
-                         , Css.property "user-select" "none"
-                         , Css.property "touch-action" "none"
-                         ]
-                         ++ Styles.focusRing
-                        )
-                    , Attr.attribute "role" "slider"
-                    , Attr.attribute "aria-valuemin" (String.fromFloat config.min)
-                    , Attr.attribute "aria-valuemax" (String.fromFloat config.max)
-                    , Attr.attribute "aria-valuenow" (String.fromFloat value)
-                    , Attr.attribute "aria-label"
-                        (case config.labelText of
-                            Just text ->
-                                text
-
-                            Nothing ->
-                                "Slider"
-                        )
-                    , Attr.tabindex 0
+                        [ Css.property "position" "relative"
+                        , Css.property "width" "100%"
+                        , Css.property "height" thumbSz
+                        , Css.property "user-select" "none"
+                        , Css.property "touch-action" "none"
+                        ]
                     ]
-                    [ Html.div
-                        [ Css.css
-                            [ Css.property "position" "absolute"
-                            , Css.property "left" "0"
-                            , Css.property "right" "0"
-                            , Css.property "height" trackHeight
-                            , Css.property "border-radius" borderRadius
-                            , Css.property "background-color" "var(--theme-bg-muted)"
-                            ]
-                        ]
-                        []
-                    , Html.div
-                        [ Css.css
-                            [ Css.property "position" "absolute"
-                            , Css.property "left" "0"
-                            , Css.property "width" posStr
-                            , Css.property "height" trackHeight
-                            , Css.property "border-radius" borderRadius
-                            , Css.property "background-color" accentColor
-                            , Css.property "transition" "var(--theme-transition-fast)"
-                            ]
-                        ]
-                        []
-                    , Html.div
-                        [ Css.css
-                            [ Css.property "position" "absolute"
-                            , Css.property "left" posStr
-                            , Css.property "top" "50%"
-                            , Css.property "transform" "translate(-50%, -50%)"
-                            , Css.property "width" thumbSz
-                            , Css.property "height" thumbSz
-                            , Css.property "border-radius" "var(--theme-radius-full)"
-                            , Css.property "background-color" "var(--theme-bg)"
-                            , Css.property "border" ("2px solid " ++ accentColor)
-                            , Css.property "box-shadow" "var(--theme-shadow-sm)"
-                            , Css.property "transition" "var(--theme-transition-fast)"
-                            ]
-                        ]
-                        []
+                    [ Ui.Slider.simple id label simpleAttrs state ]
+               ]
+        )
+
+
+themedTrack : String -> String -> String -> List (Html.Attribute msg) -> Html.Html msg
+themedTrack trackHeight accentColor posStr attrs =
+    Html.div
+        (attrs
+            ++ [ Css.css
+                    [ Css.property "position" "absolute"
+                    , Css.property "left" "0"
+                    , Css.property "right" "0"
+                    , Css.property "top" "50%"
+                    , Css.property "transform" "translateY(-50%)"
+                    , Css.property "height" trackHeight
+                    , Css.property "border-radius" "var(--theme-radius-full)"
+                    , Css.property "background-color" "var(--theme-bg-muted)"
+                    , Css.property "overflow" "hidden"
                     ]
                ]
         )
+        [ Html.div
+            [ Css.css
+                [ Css.property "width" posStr
+                , Css.property "height" "100%"
+                , Css.property "background-color" accentColor
+                , Css.property "transition" "var(--theme-transition-fast)"
+                ]
+            ]
+            []
+        ]
+
+
+themedThumb : String -> String -> String -> Bool -> { value : Float } -> List (Html.Attribute msg) -> Html.Html msg
+themedThumb thumbSz accentColor posStr isDisabled _ attrs =
+    Html.div
+        (attrs
+            ++ [ Css.css
+                    ([ Css.property "position" "absolute"
+                     , Css.property "left" posStr
+                     , Css.property "top" "50%"
+                     , Css.property "transform" "translate(-50%, -50%)"
+                     , Css.property "width" thumbSz
+                     , Css.property "height" thumbSz
+                     , Css.property "border-radius" "var(--theme-radius-full)"
+                     , Css.property "background-color" "var(--theme-bg)"
+                     , Css.property "border" ("2px solid " ++ accentColor)
+                     , Css.property "box-shadow" "var(--theme-shadow-sm)"
+                     , Css.property "transition" "var(--theme-transition-fast)"
+                     , Css.property "cursor" (if isDisabled then "not-allowed" else "grab")
+                     ]
+                        ++ Styles.focusRing
+                    )
+               ]
+        )
+        []
 
 
 -- INTERNAL HELPERS

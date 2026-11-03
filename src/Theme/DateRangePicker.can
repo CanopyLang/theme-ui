@@ -1,14 +1,23 @@
 module Theme.DateRangePicker exposing
-    ( Attribute, view
+    ( State, Msg, OutMsg, Config
+    , config, init, update
+    , selectedRange, isOpen
+    , Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , placeholder, disabled, required, label
     , htmlAttributes
     )
 
-{-| Themed date range picker. Renders a pair of date inputs with a
-connecting separator for selecting a start and end date. Styling comes
-from CSS custom properties -- no Theme record needed.
+{-| Themed date range picker over `DateUi.DateRangePicker`: two read-only
+combobox fields (start, end) sharing one popover dialog with the themed
+range calendar. date-ui owns state, keyboard model and ARIA.
+
+    Theme.DateRangePicker.view RangeMsg (Theme.DateRangePicker.config "stay" "Stay" today) [] model.stay
+
+# TEA (delegated to DateUi.DateRangePicker)
+@docs State, Msg, OutMsg, Config
+@docs config, init, update
+@docs selectedRange, isOpen
 
 # View
 @docs Attribute, view
@@ -19,54 +28,112 @@ from CSS custom properties -- no Theme record needed.
 # Color Scheme
 @docs primary, secondary, accent, neutral, success, warning, danger
 
-# Options
-@docs placeholder, disabled, required, label
-
 # HTML
 @docs htmlAttributes
 -}
 
 import Css
+import Date exposing (Date)
 import Html
-import Html.Attributes as Attr
+import Theme.Internal.DateParts as DateParts
 import Theme.Recipe as Recipe
-import Theme.Styles as Styles
+import DateUi.DateRangePicker
+import Time
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque picker state. See `DateUi.DateRangePicker.State`. -}
+type alias State =
+    DateUi.DateRangePicker.State
+
+
+{-| Picker messages. See `DateUi.DateRangePicker.Msg`. -}
+type alias Msg =
+    DateUi.DateRangePicker.Msg
+
+
+{-| `RangeSelected { start, end }`. See `DateUi.DateRangePicker.OutMsg`. -}
+type alias OutMsg =
+    DateUi.DateRangePicker.OutMsg
+
+
+{-| `{ id, label, today, minDate, maxDate, weekStart, startPlaceholder, endPlaceholder }`. See `DateUi.DateRangePicker.Config`. -}
+type alias Config =
+    DateUi.DateRangePicker.Config
+
+
+{-| A config with an accessible label (fields are named "<label> start
+date" and "<label> end date"), no bounds, Sunday first. -}
+config : String -> String -> Date -> Config
+config id label today =
+    { id = id
+    , label = label
+    , today = today
+    , minDate = Nothing
+    , maxDate = Nothing
+    , weekStart = Time.Sun
+    , startPlaceholder = "Start date"
+    , endPlaceholder = "End date"
+    }
+
+
+{-| Initialize closed, with no range. -}
+init : { today : Date } -> State
+init =
+    DateUi.DateRangePicker.init
+
+
+{-| Process a picker message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    DateUi.DateRangePicker.update
+
+
+{-| The chosen range, once both ends are set. -}
+selectedRange : State -> Maybe { start : Date, end : Date }
+selectedRange =
+    DateUi.DateRangePicker.selectedRange
+
+
+{-| Whether the popover is open. -}
+isOpen : State -> Bool
+isOpen =
+    DateUi.DateRangePicker.isOpen
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed date range picker. -}
+{-| Opaque attribute for the date range picker's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
-    , placeholderText : String
-    , isDisabled : Bool
-    , isRequired : Bool
-    , labelText : Maybe String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
-    , placeholderText = "YYYY-MM-DD"
-    , isDisabled = False
-    , isRequired = False
-    , labelText = Nothing
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
+
+
+look : Settings msg -> DateParts.Look
+look settings =
+    { size = settings.size, colorScheme = settings.colorScheme }
 
 
 -- SIZE
@@ -147,37 +214,10 @@ danger =
     Attribute (\c -> { c | colorScheme = Recipe.Danger })
 
 
--- OPTIONS
-
-
-{-| Set the placeholder text for both date inputs. Defaults to "YYYY-MM-DD". -}
-placeholder : String -> Attribute msg
-placeholder text =
-    Attribute (\c -> { c | placeholderText = text })
-
-
-{-| Mark the date range picker as disabled. -}
-disabled : Attribute msg
-disabled =
-    Attribute (\c -> { c | isDisabled = True })
-
-
-{-| Mark the date range picker as required. -}
-required : Attribute msg
-required =
-    Attribute (\c -> { c | isRequired = True })
-
-
-{-| Set a visible label above the date range picker. -}
-label : String -> Attribute msg
-label text =
-    Attribute (\c -> { c | labelText = Just text })
-
-
 -- HTML
 
 
-{-| Add raw HTML attributes to the date range picker container. -}
+{-| Add raw HTML attributes to the date range picker's outer element. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -186,123 +226,40 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed date range picker. Takes the start date string,
-the end date string, and a list of attributes.
-
-    Theme.DateRangePicker.view "2026-03-01" "2026-03-14"
-        [ Theme.DateRangePicker.label "Trip dates"
-        , Theme.DateRangePicker.required
-        ]
--}
-view : String -> String -> List (Attribute msg) -> Html.Html msg
-view startValue endValue attrs =
+{-| Render the themed date range picker. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
-        focusColor =
-            Styles.schemeVar config.colorScheme
-
-        fontSize =
-            Styles.fontForSize config.size
-
-        labelElement =
-            case config.labelText of
-                Just text ->
-                    [ Html.label
-                        [ Css.css
-                            [ Css.property "display" "block"
-                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
-                            , Css.property "font-size" fontSize
-                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                            , Css.property "color" "var(--theme-fg)"
-                            ]
-                        ]
-                        [ Html.text text ]
-                    ]
-
-                Nothing ->
-                    []
-
-        inputStyles =
-            Styles.inputBase config.size
-                ++ [ Css.property "flex" "1"
-                   , Css.property "min-width" "0"
-                   , Css.property "width" "auto"
-                   , Css.focusVisible
-                        [ Css.property "outline" ("2px solid var(--" ++ focusColor ++ ")")
-                        , Css.property "outline-offset" "2px"
-                        ]
-                   ]
-
-        startInput =
-            Html.input
-                ([ Attr.type_ "date"
-                 , Attr.value startValue
-                 , Attr.placeholder config.placeholderText
-                 , Attr.disabled config.isDisabled
-                 , Css.css inputStyles
-                 , Attr.attribute "aria-label" "Start date"
-                 , Attr.attribute "aria-required" (boolStr config.isRequired)
-                 ]
-                )
-                []
-
-        endInput =
-            Html.input
-                ([ Attr.type_ "date"
-                 , Attr.value endValue
-                 , Attr.placeholder config.placeholderText
-                 , Attr.disabled config.isDisabled
-                 , Css.css inputStyles
-                 , Attr.attribute "aria-label" "End date"
-                 , Attr.attribute "aria-required" (boolStr config.isRequired)
-                 ]
-                )
-                []
-
-        separator =
-            Html.span
-                [ Css.css
-                    [ Css.property "display" "flex"
-                    , Css.property "align-items" "center"
-                    , Css.property "padding" "0 var(--theme-spacing-xs)"
-                    , Css.property "color" "var(--theme-fg-muted)"
-                    , Css.property "font-size" fontSize
-                    ]
-                , Attr.attribute "aria-hidden" "true"
-                ]
-                [ Html.text "\u{2013}" ]
+        l =
+            look settings
     in
-    Html.div
-        ([ Css.css
-            [ Css.property "display" "flex"
-            , Css.property "flex-direction" "column"
-            , Css.property "font-family" "var(--theme-font-family)"
-            ]
-         ]
-            ++ config.htmlAttrs
-        )
-        (labelElement
-            ++ [ Html.div
-                    [ Css.css
-                        [ Css.property "display" "flex"
-                        , Css.property "align-items" "center"
-                        ]
-                    , Attr.attribute "role" "group"
-                    , Attr.attribute "aria-label" "Date range"
+    DateParts.pickerWrapper settings.htmlAttrs
+        (Html.div
+            [ Css.css
+                [ Css.nested "& > div:first-child"
+                    [ Css.property "display" "inline-flex"
+                    , Css.property "align-items" "center"
+                    , Css.property "gap" "var(--theme-spacing-xs)"
                     ]
-                    [ startInput, separator, endInput ]
-               ]
+                ]
+            ]
+            [ DateUi.DateRangePicker.view cfg
+                { toMsg = toMsg
+                , renderStartField = DateParts.renderPickerField l
+                , renderEndField = DateParts.renderPickerField l
+                , renderPopover = DateParts.renderPopover l
+                , renderCalendar =
+                    -- DateRangePicker replaces this toMsg with its own RangeCalMsg wrapper.
+                    { toMsg = \_ -> toMsg DateUi.DateRangePicker.ClosePicker
+                    , renderGrid = DateParts.renderGrid l
+                    , renderHeader = DateParts.renderHeader l
+                    , renderDay = DateParts.rangeDay l
+                    , renderWeekday = DateParts.renderWeekday l
+                    }
+                }
+                state
+            ]
         )
-
-
--- INTERNAL HELPERS
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"

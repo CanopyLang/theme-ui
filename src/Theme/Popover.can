@@ -139,9 +139,9 @@ themedTrigger : Config msg -> List (Html.Attribute msg) -> Html.Html msg
 themedTrigger config htmlAttrs =
     let
         styles =
-            [ Css.property "padding" (Styles.paddingForSize config.size)
+            [ Css.batch (Styles.paddingForSize config.size)
             , Css.property "font-family" "var(--theme-font-family)"
-            , Css.property "font-size" (Styles.fontForSize config.size)
+            , Styles.fontForSize config.size
             , Css.property "font-weight" "var(--theme-font-weight-medium)"
             , Css.property "color" "var(--theme-fg)"
             , Css.property "background-color" "var(--theme-bg)"
@@ -171,7 +171,7 @@ themedContent config htmlAttrs =
             , Css.property "box-shadow" "var(--theme-shadow-md)"
             , Css.property "padding" "var(--theme-spacing-md)"
             , Css.property "font-family" "var(--theme-font-family)"
-            , Css.property "font-size" (Styles.fontForSize config.size)
+            , Styles.fontForSize config.size
             , Css.property "color" "var(--theme-fg)"
             , Css.property "max-width" "20rem"
             , Css.property "z-index" "40"

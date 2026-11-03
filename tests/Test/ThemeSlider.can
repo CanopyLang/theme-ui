@@ -1,106 +1,54 @@
 module Test.ThemeSlider exposing (main)
 
-{-| Tests for Theme.Slider themed wrapper rendering. -}
+{-| Theme.Slider delegates to Ui.Slider; `update` uses the same attributes
+as `view`, so range and step match what is rendered. -}
 
-import Theme
 import Theme.Slider as Slider
+import Ui.Slider exposing (Msg(..), OutMsg(..))
 import Test exposing (Test, describe, test)
 import Expect
+
+
+attrs : List (Slider.Attribute msg)
+attrs =
+    [ Slider.minValue 0, Slider.maxValue 10, Slider.step 0.5, Slider.largeStep 2 ]
 
 
 main : Test
 main =
     describe "Theme.Slider"
-        [ test "view renders with default attributes" <| \_ ->
+        [ test "init keeps the value" <| \_ ->
+            Expect.within (Expect.Absolute 0.0001) 5 (Slider.value (Slider.init { value = 5 }))
+        , test "Increment uses the step attribute" <| \_ ->
+            Slider.update attrs Increment (Slider.init { value = 5 })
+                |> Tuple.first
+                |> Slider.value
+                |> Expect.within (Expect.Absolute 0.0001) 5.5
+        , test "IncrementLarge uses largeStep" <| \_ ->
+            Slider.update attrs IncrementLarge (Slider.init { value = 5 })
+                |> Tuple.first
+                |> Slider.value
+                |> Expect.within (Expect.Absolute 0.0001) 7
+        , test "values clamp to maxValue" <| \_ ->
+            Slider.update attrs SetToMax (Slider.init { value = 5 })
+                |> Tuple.first
+                |> Slider.value
+                |> Expect.within (Expect.Absolute 0.0001) 10
+        , test "a change reports Changed" <| \_ ->
+            Slider.update attrs Decrement (Slider.init { value = 5 })
+                |> Tuple.second
+                |> Expect.equal (Just (Changed 4.5))
+        , test "disabled ignores input" <| \_ ->
+            Slider.update (Slider.disabled :: attrs) Increment (Slider.init { value = 5 })
+                |> Tuple.first
+                |> Slider.value
+                |> Expect.within (Expect.Absolute 0.0001) 5
+        , test "renders with every option" <| \_ ->
             let
-                _ = Slider.view 50.0 []
-            in
-            Expect.pass
-        , test "view renders with label" <| \_ ->
-            let
-                _ = Slider.view 75.0
-                    [ Slider.label "Volume" ]
-            in
-            Expect.pass
-        , test "view renders with custom range" <| \_ ->
-            let
-                _ = Slider.view 5.0
-                    [ Slider.minValue 0
-                    , Slider.maxValue 10
-                    , Slider.step 0.5
-                    ]
-            in
-            Expect.pass
-        , test "view renders disabled" <| \_ ->
-            let
-                _ = Slider.view 30.0
-                    [ Slider.disabled ]
-            in
-            Expect.pass
-        , test "view renders with primary color scheme" <| \_ ->
-            let
-                _ = Slider.view 50.0
-                    [ Slider.primary ]
-            in
-            Expect.pass
-        , test "view renders with accent color scheme" <| \_ ->
-            let
-                _ = Slider.view 50.0
-                    [ Slider.accent ]
-            in
-            Expect.pass
-        , test "view renders with danger color scheme" <| \_ ->
-            let
-                _ = Slider.view 50.0
-                    [ Slider.danger ]
-            in
-            Expect.pass
-        , test "view renders with xs size" <| \_ ->
-            let
-                _ = Slider.view 50.0
-                    [ Slider.xs ]
-            in
-            Expect.pass
-        , test "view renders with xl size" <| \_ ->
-            let
-                _ = Slider.view 50.0
-                    [ Slider.xl ]
-            in
-            Expect.pass
-        , test "view renders at minimum value" <| \_ ->
-            let
-                _ = Slider.view 0.0
-                    [ Slider.minValue 0
-                    , Slider.maxValue 100
-                    ]
-            in
-            Expect.pass
-        , test "view renders at maximum value" <| \_ ->
-            let
-                _ = Slider.view 100.0
-                    [ Slider.minValue 0
-                    , Slider.maxValue 100
-                    ]
-            in
-            Expect.pass
-        , test "view renders with secondary color scheme" <| \_ ->
-            let
-                _ = Slider.view 50.0
-                    [ Slider.label "Brightness"
-                    , Slider.secondary
-                    ]
-            in
-            Expect.pass
-        , test "view renders with combined attributes" <| \_ ->
-            let
-                _ = Slider.view 42.0
-                    [ Slider.label "Opacity"
-                    , Slider.minValue 0
-                    , Slider.maxValue 100
-                    , Slider.step 1
-                    , Slider.success
-                    , Slider.lg
-                    ]
+                _ =
+                    Slider.view "vol" "Volume" identity
+                        (attrs ++ [ Slider.danger, Slider.xs, Slider.hideLabel, Slider.valueText String.fromFloat ])
+                        (Slider.init { value = 3 })
             in
             Expect.pass
         ]

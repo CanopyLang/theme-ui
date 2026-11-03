@@ -1,15 +1,28 @@
 module Theme.TimeField exposing
-    ( Attribute, view
+    ( State, Msg, OutMsg, Time, Config
+    , config, init, update
+    , currentTime
+    , Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , placeholder, disabled, required, label
-    , use24Hour
     , htmlAttributes
     )
 
-{-| Themed time input field. Renders a styled text input formatted for
-time entry with appropriate ARIA attributes. Styling comes from CSS custom
-properties -- no Theme record needed.
+{-| Themed segmented time input over `DateUi.TimeField`: hour, minute,
+optional second and AM/PM `role="spinbutton"` segments in a labelled
+`role="group"`. date-ui owns the state and keyboard model; this module
+themes the box and segments and draws `:` separators (hidden from
+assistive tech).
+
+    Theme.TimeField.init { hour = 9, minute = 30, second = 0, use24Hour = True, showSeconds = False }
+    Theme.TimeField.view TimeMsg { cfg | use24Hour = True } [] model.time
+
+`use24Hour` and `showSeconds` must match between `init` and `Config`.
+
+# TEA (delegated to DateUi.TimeField)
+@docs State, Msg, OutMsg, Time, Config
+@docs config, init, update
+@docs currentTime
 
 # View
 @docs Attribute, view
@@ -20,56 +33,100 @@ properties -- no Theme record needed.
 # Color Scheme
 @docs primary, secondary, accent, neutral, success, warning, danger
 
-# Options
-@docs placeholder, disabled, required, label, use24Hour
-
 # HTML
 @docs htmlAttributes
 -}
 
-import Css
 import Html
-import Html.Attributes as Attr
+import Theme.Internal.DateParts as DateParts
 import Theme.Recipe as Recipe
-import Theme.Styles as Styles
+import DateUi.TimeField
+import DateUi.Segment
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque field state. See `DateUi.TimeField.State`. -}
+type alias State =
+    DateUi.TimeField.State
+
+
+{-| Field messages. See `DateUi.TimeField.Msg`. -}
+type alias Msg =
+    DateUi.TimeField.Msg
+
+
+{-| `TimeChanged time`. See `DateUi.TimeField.OutMsg`. -}
+type alias OutMsg =
+    DateUi.TimeField.OutMsg
+
+
+{-| `{ hour, minute, second, isAm }`. See `DateUi.TimeField.Time`. -}
+type alias Time =
+    DateUi.TimeField.Time
+
+
+{-| `{ id, label, showSeconds, use24Hour }`. See `DateUi.TimeField.Config`. -}
+type alias Config =
+    DateUi.TimeField.Config
+
+
+{-| A 12-hour config without seconds. -}
+config : String -> String -> Config
+config id label =
+    { id = id, label = label, showSeconds = False, use24Hour = False }
+
+
+{-| Initialize with a time. -}
+init : { hour : Int, minute : Int, second : Int, use24Hour : Bool, showSeconds : Bool } -> State
+init =
+    DateUi.TimeField.init
+
+
+{-| Process a field message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    DateUi.TimeField.update
+
+
+{-| The current value. -}
+currentTime : State -> Time
+currentTime =
+    DateUi.TimeField.currentTime
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed time field. -}
+{-| Opaque attribute for the time field's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
-    , placeholderText : String
-    , isDisabled : Bool
-    , isRequired : Bool
-    , is24Hour : Bool
-    , labelText : Maybe String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
-    , placeholderText = "HH:MM"
-    , isDisabled = False
-    , isRequired = False
-    , is24Hour = False
-    , labelText = Nothing
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
+
+
+look : Settings msg -> DateParts.Look
+look settings =
+    { size = settings.size, colorScheme = settings.colorScheme }
 
 
 -- SIZE
@@ -150,43 +207,10 @@ danger =
     Attribute (\c -> { c | colorScheme = Recipe.Danger })
 
 
--- OPTIONS
-
-
-{-| Set the placeholder text. Defaults to "HH:MM". -}
-placeholder : String -> Attribute msg
-placeholder text =
-    Attribute (\c -> { c | placeholderText = text })
-
-
-{-| Mark the time field as disabled. -}
-disabled : Attribute msg
-disabled =
-    Attribute (\c -> { c | isDisabled = True })
-
-
-{-| Mark the time field as required. -}
-required : Attribute msg
-required =
-    Attribute (\c -> { c | isRequired = True })
-
-
-{-| Set a visible label above the input. -}
-label : String -> Attribute msg
-label text =
-    Attribute (\c -> { c | labelText = Just text })
-
-
-{-| Use 24-hour time format instead of 12-hour with AM/PM. -}
-use24Hour : Attribute msg
-use24Hour =
-    Attribute (\c -> { c | is24Hour = True })
-
-
 -- HTML
 
 
-{-| Add raw HTML attributes to the time field input. -}
+{-| Add raw HTML attributes to the time field's outer element. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -195,77 +219,32 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed time field. Takes the current value string and a
-list of attributes.
-
-    Theme.TimeField.view "14:30"
-        [ Theme.TimeField.label "Meeting time"
-        , Theme.TimeField.use24Hour
-        ]
--}
-view : String -> List (Attribute msg) -> Html.Html msg
-view value attrs =
+{-| Render the themed time field. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
-        focusColor =
-            Styles.schemeVar config.colorScheme
-
-        labelElement =
-            case config.labelText of
-                Just text ->
-                    [ Html.label
-                        [ Css.css
-                            [ Css.property "display" "block"
-                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
-                            , Css.property "font-size" (Styles.fontForSize config.size)
-                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                            , Css.property "color" "var(--theme-fg)"
-                            ]
-                        ]
-                        [ Html.text text ]
-                    ]
-
-                Nothing ->
-                    []
-
-        inputElement =
-            Html.input
-                ([ Attr.type_ "time"
-                 , Attr.value value
-                 , Attr.placeholder config.placeholderText
-                 , Attr.disabled config.isDisabled
-                 , Css.css
-                    (Styles.inputBase config.size
-                        ++ [ Css.focusVisible
-                                [ Css.property "outline" ("2px solid var(--" ++ focusColor ++ ")")
-                                , Css.property "outline-offset" "2px"
-                                ]
-                           ]
-                    )
-                 , Attr.attribute "aria-required" (boolStr config.isRequired)
-                 ]
-                    ++ config.htmlAttrs
-                )
-                []
+        l =
+            look settings
     in
-    Html.div
-        [ Css.css
-            [ Css.property "display" "flex"
-            , Css.property "flex-direction" "column"
-            , Css.property "font-family" "var(--theme-font-family)"
-            ]
-        ]
-        (labelElement ++ [ inputElement ])
+    DateUi.TimeField.view cfg
+        { toMsg = toMsg
+        , renderContainer = \a segments -> DateParts.renderSegmentContainer l settings.htmlAttrs a segments
+        , renderSegment = DateParts.renderSegment l timeSeparator
+        }
+        state
 
 
--- INTERNAL HELPERS
+timeSeparator : DateUi.Segment.Segment -> Maybe String
+timeSeparator segment =
+    case segment of
+        DateUi.Segment.Hour ->
+            Nothing
 
+        DateUi.Segment.AmPm ->
+            Just "\u{00A0}"
 
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"
+        _ ->
+            Just ":"

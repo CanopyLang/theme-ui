@@ -6,8 +6,9 @@ module Theme.Alert exposing
     )
 
 {-| Themed alert banner for displaying status messages with semantic
-color coding. Renders a styled `div` with `role="alert"` and optional
-close button. Styling uses CSS custom properties -- no Theme record
+color coding. The `role="alert"` region and `data-severity` come from
+`Ui.Alert`; the close button is rendered only when `onClose` supplies a
+handler. Styling uses CSS custom properties -- no Theme record
 needed.
 
 # View
@@ -29,6 +30,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Alert
 
 
 -- ATTRIBUTE
@@ -118,8 +120,9 @@ icon iconHtml =
 -- ACTIONS
 
 
-{-| Show a close button on the alert. Must be paired with `onClose` to
-handle the dismiss action. -}
+{-| Show a close button on the alert. The button is rendered only when
+`onClose` is also given (a close button without a handler would do
+nothing). -}
 closable : Attribute msg
 closable =
     Attribute (\c -> { c | isClosable = True })
@@ -194,16 +197,8 @@ view message attrs =
                     []
 
         closeBtn =
-            if config.isClosable then
-                let
-                    closeHandler =
-                        case config.onCloseMsg of
-                            Just msg ->
-                                [ Events.onClick msg ]
-
-                            Nothing ->
-                                []
-                in
+            case ( config.isClosable, config.onCloseMsg ) of
+              ( True, Just closeMsg ) ->
                 [ Html.button
                     ([ Css.css
                         [ Css.property "background" "none"
@@ -222,21 +217,22 @@ view message attrs =
                             , Css.property "outline-offset" "2px"
                             ]
                         ]
+                     , Attr.type_ "button"
                      , Attr.attribute "aria-label" "Close"
+                     , Events.onClick closeMsg
                      ]
-                        ++ closeHandler
                     )
                     [ Html.text "\u{00D7}" ]
                 ]
-            else
+
+              _ ->
                 []
 
         bodyContent =
             titleEl ++ [ Html.text message ]
     in
-    Html.div
-        ([ Attr.attribute "role" "alert"
-         , Css.css
+    Ui.Alert.view { severity = toUiSeverity config.severity, title = Nothing }
+        ([ Css.css
             [ Css.property "background-color" ("var(--" ++ subtleVar ++ ")")
             , Css.property "color" ("var(--" ++ colorVar ++ ")")
             , Css.property "border-left" ("4px solid var(--" ++ colorVar ++ ")")
@@ -263,6 +259,25 @@ view message attrs =
 
 
 -- STYLING
+
+
+{-| The visible title is rendered inside the alert, so it is not also
+passed to `Ui.Alert` as `aria-label` (that would replace the announced
+message with the title). -}
+toUiSeverity : Severity -> Ui.Alert.Severity
+toUiSeverity severity =
+    case severity of
+        Info ->
+            Ui.Alert.Info
+
+        Success_ ->
+            Ui.Alert.Success
+
+        Warning_ ->
+            Ui.Alert.Warning
+
+        Danger_ ->
+            Ui.Alert.Error
 
 
 severityColorVar : Severity -> String

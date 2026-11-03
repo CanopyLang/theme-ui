@@ -5,6 +5,7 @@ module Theme.Styles exposing
     , paddingForSize
     , fontForSize
     , radiusForSize
+    , radiusVarForSize
     , focusRing
     , interactiveBase
     , inputBase
@@ -32,7 +33,7 @@ used in color-accepting properties.
 @docs visualStyles
 
 # Size
-@docs sizeStyles, paddingForSize, fontForSize, radiusForSize
+@docs sizeStyles, paddingForSize, fontForSize, radiusForSize, radiusVarForSize
 
 # Interactive States
 @docs focusRing, interactiveBase, disabledStyle

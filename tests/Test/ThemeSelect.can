@@ -1,113 +1,74 @@
 module Test.ThemeSelect exposing (main)
 
-{-| Tests for Theme.Select themed wrapper rendering. -}
+{-| Theme.Select delegates state and behaviour to Ui.Select; `update`
+takes the same `Choices` as `view`. -}
 
-import Theme
 import Theme.Select as Select
+import Ui.Select exposing (Msg(..), OutMsg(..))
 import Test exposing (Test, describe, test)
 import Expect
+
+
+type Fruit
+    = Apple
+    | Banana
+    | Cherry
+
+
+choices : Select.Choices Fruit
+choices =
+    { options =
+        [ Select.option Apple "Apple"
+        , Select.optionDisabled Banana "Banana"
+        , Select.option Cherry "Cherry"
+        ]
+    , selected = Nothing
+    , toLabel = fruitLabel
+    }
+
+
+fruitLabel : Fruit -> String
+fruitLabel fruit =
+    case fruit of
+        Apple ->
+            "Apple"
+
+        Banana ->
+            "Banana"
+
+        Cherry ->
+            "Cherry"
 
 
 main : Test
 main =
     describe "Theme.Select"
-        [ test "view renders closed select with no options" <| \_ ->
+        [ test "init is closed" <| \_ ->
+            Expect.equal (Select.isOpen Select.init) False
+        , test "Toggle opens and reports Opened" <| \_ ->
+            Select.update choices Toggle Select.init
+                |> Tuple.mapFirst Select.isOpen
+                |> Expect.equal ( True, Just Opened )
+        , test "CloseList closes" <| \_ ->
+            Select.update choices Toggle Select.init
+                |> Tuple.first
+                |> Select.update choices CloseList
+                |> Tuple.first
+                |> Select.isOpen
+                |> Expect.equal False
+        , test "optionDisabled marks the option disabled" <| \_ ->
+            Expect.equal (List.map .disabled choices.options) [ False, True, False ]
+        , test "renders closed and open with every option" <| \_ ->
             let
-                _ = Select.view False [] []
-            in
-            Expect.pass
-        , test "view renders closed select with options" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "Alpha" True
-                    , Select.option "b" "Beta" False
-                    ]
-                    []
-            in
-            Expect.pass
-        , test "view renders open select with dropdown" <| \_ ->
-            let
-                _ = Select.view True
-                    [ Select.option "a" "Alpha" False
-                    , Select.option "b" "Beta" True
-                    ]
-                    []
-            in
-            Expect.pass
-        , test "view renders with label" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "x" "X" False ]
-                    [ Select.label "Choose" ]
-            in
-            Expect.pass
-        , test "view renders with placeholder" <| \_ ->
-            let
-                _ = Select.view False
-                    []
-                    [ Select.placeholder "Pick one..." ]
-            in
-            Expect.pass
-        , test "view renders disabled" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" False ]
-                    [ Select.disabled ]
-            in
-            Expect.pass
-        , test "view renders required" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" False ]
-                    [ Select.required ]
-            in
-            Expect.pass
-        , test "view renders with primary color scheme" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" True ]
-                    [ Select.primary ]
-            in
-            Expect.pass
-        , test "view renders with danger color scheme" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" True ]
-                    [ Select.danger ]
-            in
-            Expect.pass
-        , test "view renders with xs size" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" True ]
-                    [ Select.xs ]
-            in
-            Expect.pass
-        , test "view renders with xl size" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" True ]
-                    [ Select.xl ]
-            in
-            Expect.pass
-        , test "view renders with accent color scheme" <| \_ ->
-            let
-                _ = Select.view False
-                    [ Select.option "a" "A" True ]
-                    [ Select.accent ]
-            in
-            Expect.pass
-        , test "view renders with combined attributes" <| \_ ->
-            let
-                _ = Select.view True
-                    [ Select.option "a" "Alpha" True
-                    , Select.option "b" "Beta" False
-                    ]
-                    [ Select.label "Channel"
-                    , Select.secondary
-                    , Select.lg
-                    , Select.required
-                    ]
+                attrs =
+                    [ Select.label "Fruit", Select.placeholder "Pick one", Select.required, Select.lg, Select.success ]
+
+                closed =
+                    Select.view "fruit" identity choices attrs Select.init
+
+                opened =
+                    Select.view "fruit" identity { choices | selected = Just Cherry } attrs
+                        (Tuple.first (Select.update choices Toggle Select.init))
             in
             Expect.pass
         ]

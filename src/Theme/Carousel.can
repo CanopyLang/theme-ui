@@ -2,13 +2,19 @@ module Theme.Carousel exposing
     ( Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , showIndicators, showArrows, autoPlay
+    , showIndicators, showArrows, autoPlay, loop, label
     , htmlAttributes
+    , State, Msg, OutMsg, init, update, currentSlide, isAutoPlaying
     )
 
-{-| Themed image and content carousel. Renders a horizontal slide container
-with optional navigation arrows and page indicators. Styling uses CSS
-custom properties -- no Theme record needed.
+{-| Themed carousel wrapping `Ui.Carousel`. `Ui.Carousel` owns the
+current slide, prev/next/indicator handlers, Left/Right arrow keys and
+the carousel ARIA attributes (region, slide groups, live region); this
+module renders the sliding track, arrows and indicator dots.
+
+    Theme.Carousel.init 3 []
+    Theme.Carousel.view "photos" CarouselMsg slides [ Theme.Carousel.loop ] model.carousel
+    Theme.Carousel.update 3 [ Theme.Carousel.loop ] msg model.carousel
 
 # View
 @docs Attribute, view
@@ -20,10 +26,13 @@ custom properties -- no Theme record needed.
 @docs primary, secondary, accent, neutral, success, warning, danger
 
 # Options
-@docs showIndicators, showArrows, autoPlay
+@docs showIndicators, showArrows, autoPlay, loop, label
 
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.Carousel)
+@docs State, Msg, OutMsg, init, update, currentSlide, isAutoPlaying
 -}
 
 import Css
@@ -32,6 +41,60 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Carousel
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque carousel state. See `Ui.Carousel.State`. -}
+type alias State =
+    Ui.Carousel.State
+
+
+{-| Carousel messages. See `Ui.Carousel.Msg`. -}
+type alias Msg =
+    Ui.Carousel.Msg
+
+
+{-| `SlideChanged index`. See `Ui.Carousel.OutMsg`. -}
+type alias OutMsg =
+    Ui.Carousel.OutMsg
+
+
+{-| Initialize for the given number of slides. -}
+init : Int -> List (Attribute msg) -> State
+init count attrs =
+    Ui.Carousel.init (behaviour "" count (List.foldl applyAttr defaultConfig attrs))
+
+
+{-| Process a message. Pass the slide count and the same attributes as
+`view` so looping agrees. -}
+update : Int -> List (Attribute msg) -> Msg -> State -> ( State, Maybe OutMsg )
+update count attrs =
+    Ui.Carousel.update (behaviour "" count (List.foldl applyAttr defaultConfig attrs))
+
+
+{-| Index of the visible slide. -}
+currentSlide : State -> Int
+currentSlide =
+    Ui.Carousel.currentSlide
+
+
+{-| Whether auto-play is on. -}
+isAutoPlaying : State -> Bool
+isAutoPlaying =
+    Ui.Carousel.isAutoPlaying
+
+
+behaviour : String -> Int -> Config msg -> Ui.Carousel.Config
+behaviour id count config =
+    { id = id
+    , slideCount = count
+    , loop = config.isLoop
+    , autoPlay = config.isAutoPlay
+    , label = config.labelText
+    }
 
 
 -- ATTRIBUTE
@@ -48,6 +111,8 @@ type alias Config msg =
     , hasIndicators : Bool
     , hasArrows : Bool
     , isAutoPlay : Bool
+    , isLoop : Bool
+    , labelText : String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
@@ -59,6 +124,8 @@ defaultConfig =
     , hasIndicators = True
     , hasArrows = True
     , isAutoPlay = False
+    , isLoop = False
+    , labelText = "Carousel"
     , htmlAttrs = []
     }
 
@@ -161,10 +228,24 @@ showArrows value =
     Attribute (\c -> { c | hasArrows = value })
 
 
-{-| Enable automatic slide advancement. Disabled by default. -}
+{-| Start in auto-play mode: the slide list's `aria-live` is switched off
+so rotating slides are not announced. Advancing is driven by the app
+(send `Ui.Carousel.NextSlide` from a timer while `isAutoPlaying`). -}
 autoPlay : Attribute msg
 autoPlay =
     Attribute (\c -> { c | isAutoPlay = True })
+
+
+{-| Wrap from the last slide to the first (and back). -}
+loop : Attribute msg
+loop =
+    Attribute (\c -> { c | isLoop = True })
+
+
+{-| Accessible name for the carousel region. Default "Carousel". -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = text })
 
 
 -- HTML
@@ -179,18 +260,11 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed carousel. Takes the index of the currently visible
-slide, the list of slide content, and a list of attributes. No Theme
-argument needed -- styling comes from the CSS cascade.
-
-    Theme.Carousel.view 0
-        [ Html.img [ Attr.src "photo1.jpg" ] []
-        , Html.img [ Attr.src "photo2.jpg" ] []
-        ]
-        [ Theme.Carousel.showArrows True ]
+{-| Render a themed carousel. Takes an id, a message wrapper, the slide
+contents, attributes and the state.
 -}
-view : Int -> List (Html.Html msg) -> List (Attribute msg) -> Html.Html msg
-view activeIndex slides attrs =
+view : String -> (Msg -> msg) -> List (Html.Html msg) -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg slides attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -198,123 +272,118 @@ view activeIndex slides attrs =
         accentVar =
             Styles.schemeVar config.colorScheme
 
-        slideCount =
+        count =
             List.length slides
+
+        active =
+            Ui.Carousel.currentSlide state
 
         arrowSize =
             arrowSizeForRecipeSize config.size
 
-        arrowElements =
-            if config.hasArrows && slideCount > 1 then
-                [ viewArrow config arrowSize accentVar "left"
-                , viewArrow config arrowSize accentVar "right"
-                ]
-            else
-                []
+        showArrowsNow =
+            config.hasArrows && count > 1
 
-        indicatorElements =
-            if config.hasIndicators && slideCount > 1 then
-                [ Html.div
-                    [ Css.css
-                        [ Css.display V.flex_
-                        , Css.justifyContent V.center
-                        , Css.property "gap" "var(--theme-spacing-xs)"
-                        , Css.property "padding" "var(--theme-spacing-sm)"
+        slideAt index =
+            List.drop index slides |> List.head |> Maybe.withDefault (Html.text "")
+
+        viewCfg =
+            { toMsg = toMsg
+            , container =
+                \a c ->
+                    Html.div
+                        (a
+                            ++ [ Css.css
+                                    [ Css.position V.relative
+                                    , Css.width (V.pct 100)
+                                    , Css.overflow V.hidden
+                                    , Styles.radiusForSize config.size
+                                    , Css.property "font-family" "var(--theme-font-family)"
+                                    , Styles.fontForSize config.size
+                                    , Css.backgroundColor (V.varValue "theme-bg-subtle")
+                                    ]
+                               ]
+                            ++ config.htmlAttrs
+                        )
+                        c
+            , slideList =
+                \a c ->
+                    Html.div
+                        (a ++ [ Css.css [ Css.display V.flex_, Css.overflow V.hidden, Css.position V.relative, Css.width (V.pct 100) ] ])
+                        [ Html.div
+                            [ Css.css
+                                [ Css.display V.flex_
+                                , Css.property "transition" "var(--theme-transition-normal)"
+                                , Css.property "transform" ("translateX(-" ++ String.fromInt (active * 100) ++ "%)")
+                                , Css.width (V.pct 100)
+                                ]
+                            ]
+                            c
                         ]
-                    , Attr.attribute "role" "tablist"
-                    , Attr.attribute "aria-label" "Slide indicators"
-                    ]
-                    (List.indexedMap
-                        (\idx _ ->
-                            let
-                                isActive =
-                                    idx == activeIndex
-                            in
-                            Html.button
-                                [ Css.css
+            , slide =
+                \index _ a ->
+                    Html.div
+                        (a ++ [ Css.css [ Css.property "min-width" "100%", Css.flexShrink (V.num 0) ] ])
+                        [ slideAt index ]
+            , prevButton =
+                \flags a ->
+                    if showArrowsNow then
+                        viewArrow config arrowSize accentVar "left" flags.disabled a
+                    else
+                        Html.text ""
+            , nextButton =
+                \flags a ->
+                    if showArrowsNow then
+                        viewArrow config arrowSize accentVar "right" flags.disabled a
+                    else
+                        Html.text ""
+            , indicators =
+                \a c ->
+                    if config.hasIndicators && count > 1 then
+                        Html.div
+                            (a
+                                ++ [ Css.css
+                                        [ Css.display V.flex_
+                                        , Css.justifyContent V.center
+                                        , Css.property "gap" "var(--theme-spacing-xs)"
+                                        , Css.property "padding" "var(--theme-spacing-sm)"
+                                        ]
+                                   ]
+                            )
+                            c
+                    else
+                        Html.text ""
+            , indicator =
+                \_ flags a ->
+                    Html.button
+                        (a
+                            ++ [ Attr.type_ "button"
+                               , Css.css
                                     [ Css.property "width" "8px"
                                     , Css.property "height" "8px"
                                     , Css.borderRadius (V.varValue "theme-radius-full")
                                     , Css.backgroundColor
-                                        (if isActive then V.varValue accentVar else V.varValue "theme-border")
+                                        (if flags.isCurrent then V.varValue accentVar else V.varValue "theme-border")
                                     , Css.property "border" "none"
                                     , Css.property "padding" "0"
                                     , Css.cursor V.pointer
                                     , Css.property "transition" "var(--theme-transition-fast)"
-                                    , Css.hover
-                                        [ Css.opacity (V.num 0.8) ]
+                                    , Css.hover [ Css.opacity (V.num 0.8) ]
                                     , Css.focusVisible
                                         [ Css.property "outline" "2px solid var(--theme-ring)"
                                         , Css.property "outline-offset" "2px"
                                         ]
                                     ]
-                                , Attr.attribute "role" "tab"
-                                , Attr.attribute "aria-selected" (boolStr isActive)
-                                , Attr.attribute "aria-label" ("Slide " ++ String.fromInt (idx + 1))
-                                ]
-                                []
+                               ]
                         )
-                        slides
-                    )
-                ]
-            else
-                []
-
-        slideElements =
-            Html.div
-                [ Css.css
-                    [ Css.display V.flex_
-                    , Css.overflow V.hidden
-                    , Css.position V.relative
-                    , Css.width (V.pct 100)
-                    ]
-                ]
-                [ Html.div
-                    [ Css.css
-                        [ Css.display V.flex_
-                        , Css.property "transition" "var(--theme-transition-normal)"
-                        , Css.property "transform"
-                            ("translateX(-" ++ String.fromInt (activeIndex * 100) ++ "%)")
-                        , Css.width (V.pct 100)
-                        ]
-                    ]
-                    (List.indexedMap
-                        (\idx slide ->
-                            Html.div
-                                [ Css.css
-                                    [ Css.property "min-width" "100%"
-                                    , Css.flexShrink (V.num 0)
-                                    ]
-                                , Attr.attribute "role" "tabpanel"
-                                , Attr.attribute "aria-label" ("Slide " ++ String.fromInt (idx + 1))
-                                ]
-                                [ slide ]
-                        )
-                        slides
-                    )
-                ]
+                        []
+            }
     in
-    Html.div
-        ([ Css.css
-            [ Css.position V.relative
-            , Css.width (V.pct 100)
-            , Css.overflow V.hidden
-            , Styles.radiusForSize config.size
-            , Css.property "font-family" "var(--theme-font-family)"
-            , Styles.fontForSize config.size
-            , Css.backgroundColor (V.varValue "theme-bg-subtle")
-            ]
-         , Attr.attribute "role" "region"
-         , Attr.attribute "aria-roledescription" "carousel"
-         , Attr.attribute "aria-label" "Carousel"
-         ]
-            ++ config.htmlAttrs
-        )
-        ([ slideElements ] ++ arrowElements ++ indicatorElements)
+    Ui.Carousel.view (behaviour id count config) viewCfg state
 
 
-viewArrow : Config msg -> String -> String -> String -> Html.Html msg
-viewArrow config arrowSize accentVar side =
+viewArrow : Config msg -> String -> String -> String -> Bool -> List (Html.Attribute msg) -> Html.Html msg
+viewArrow config arrowSize accentVar side isDisabled a =
     let
         positionStyle =
             if side == "left" then
@@ -328,14 +397,11 @@ viewArrow config arrowSize accentVar side =
             else
                 "\u{203A}"
 
-        label =
-            if side == "left" then
-                "Previous slide"
-            else
-                "Next slide"
     in
     Html.button
-        [ Css.css
+        (a
+            ++ [ Attr.type_ "button"
+               , Css.css
             [ Css.position V.absolute
             , Css.property "top" "50%"
             , Css.property "transform" "translateY(-50%)"
@@ -363,9 +429,10 @@ viewArrow config arrowSize accentVar side =
                 [ Css.property "outline" "2px solid var(--theme-ring)"
                 , Css.property "outline-offset" "2px"
                 ]
+            , Css.batch (if isDisabled then Styles.disabledStyle else [])
             ]
-        , Attr.attribute "aria-label" label
-        ]
+               ]
+        )
         [ Html.text arrowChar ]
 
 
@@ -389,11 +456,3 @@ arrowSizeForRecipeSize size =
 
         Recipe.Xl ->
             "48px"
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"

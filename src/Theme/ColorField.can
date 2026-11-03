@@ -1,15 +1,30 @@
 module Theme.ColorField exposing
-    ( Attribute, view
+    ( State, Msg, OutMsg, Config, ColorFormat
+    , config, init, update, inputValue, isEditing
+    , Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , placeholder, disabled, required, label
+    , placeholder, disabled, required
     , showSwatch
     , htmlAttributes
     )
 
-{-| Themed color text input field. Renders a styled text input for entering
-hex color values, optionally showing a color swatch preview next to the
-input. Styling comes from CSS custom properties -- no Theme record needed.
+{-| Themed color text field over `ColorUi.ColorField`. `ColorUi` owns
+the text state, parsing/formatting (hex, rgb, hsl), Enter to commit,
+Escape to revert, the `<label>` association and the `ColorChanged` /
+`InputInvalid` out-messages; this module styles the label, input and
+swatch preview.
+
+    fieldConfig =
+        Theme.ColorField.config "brand" "Brand color" model.color
+
+    Theme.ColorField.init { color = model.color, format = ColorUi.ColorField.Hex }
+    Theme.ColorField.view FieldMsg fieldConfig [ Theme.ColorField.sm ] model.field
+    Theme.ColorField.update fieldConfig msg model.field
+
+# TEA (delegated to ColorUi.ColorField)
+@docs State, Msg, OutMsg, Config, ColorFormat
+@docs config, init, update, inputValue, isEditing
 
 # View
 @docs Attribute, view
@@ -21,12 +36,14 @@ input. Styling comes from CSS custom properties -- no Theme record needed.
 @docs primary, secondary, accent, neutral, success, warning, danger
 
 # Options
-@docs placeholder, disabled, required, label, showSwatch
+@docs placeholder, disabled, required, showSwatch
 
 # HTML
 @docs htmlAttributes
 -}
 
+import ColorUi.ColorField
+import ColorUi.Internal.Channel as Channel
 import Css
 import Html
 import Html.Attributes as Attr
@@ -34,42 +51,98 @@ import Theme.Recipe as Recipe
 import Theme.Styles as Styles
 
 
+-- RE-EXPORTS
+
+
+{-| Opaque field state. See `ColorUi.ColorField.State`. -}
+type alias State =
+    ColorUi.ColorField.State
+
+
+{-| Field messages. See `ColorUi.ColorField.Msg`. -}
+type alias Msg =
+    ColorUi.ColorField.Msg
+
+
+{-| `ColorChanged color` / `InputInvalid text`. See `ColorUi.ColorField.OutMsg`. -}
+type alias OutMsg =
+    ColorUi.ColorField.OutMsg
+
+
+{-| `{ id, label, color, format }`. -}
+type alias Config =
+    ColorUi.ColorField.Config
+
+
+{-| `Hex | Rgb | Hsl` (constructors in `ColorUi.ColorField`). -}
+type alias ColorFormat =
+    ColorUi.ColorField.ColorFormat
+
+
+{-| A hex-format config for the given id, visible label and color. -}
+config : String -> String -> Channel.Color -> Config
+config id labelText color =
+    { id = id, label = labelText, color = color, format = ColorUi.ColorField.Hex }
+
+
+{-| Initialize from a color and display format. -}
+init : { color : Channel.Color, format : ColorFormat } -> State
+init =
+    ColorUi.ColorField.init
+
+
+{-| Process a field message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    ColorUi.ColorField.update
+
+
+{-| Current text in the input. -}
+inputValue : State -> String
+inputValue =
+    ColorUi.ColorField.inputValue
+
+
+{-| Whether the user is editing (focused with uncommitted text). -}
+isEditing : State -> Bool
+isEditing =
+    ColorUi.ColorField.isEditing
+
+
 -- ATTRIBUTE
 
 
 {-| Opaque attribute for configuring a themed color field. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
     , placeholderText : String
     , isDisabled : Bool
     , isRequired : Bool
-    , labelText : Maybe String
     , hasSwatch : Bool
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
     , placeholderText = "#000000"
     , isDisabled = False
     , isRequired = False
-    , labelText = Nothing
     , hasSwatch = True
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
 
 
 -- SIZE
@@ -171,12 +244,6 @@ required =
     Attribute (\c -> { c | isRequired = True })
 
 
-{-| Set a visible label above the input. -}
-label : String -> Attribute msg
-label text =
-    Attribute (\c -> { c | labelText = Just text })
-
-
 {-| Show or hide the inline color swatch preview. Enabled by default. -}
 showSwatch : Bool -> Attribute msg
 showSwatch value =
@@ -195,105 +262,80 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color field. Takes the current hex color string and
-a list of attributes.
-
-    Theme.ColorField.view "#3b82f6"
-        [ Theme.ColorField.label "Brand color"
-        , Theme.ColorField.showSwatch True
-        ]
--}
-view : String -> List (Attribute msg) -> Html.Html msg
-view value attrs =
+{-| Render the themed color field. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
         focusColor =
-            Styles.schemeVar config.colorScheme
+            Styles.schemeVar settings.colorScheme
 
         swatchSize =
-            swatchSizeForRecipeSize config.size
+            swatchSizeForRecipeSize settings.size
 
-        labelElement =
-            case config.labelText of
-                Just text ->
-                    [ Html.label
-                        [ Css.css
-                            [ Css.property "display" "block"
-                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
-                            , Css.property "font-size" (Styles.fontForSize config.size)
-                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                            , Css.property "color" "var(--theme-fg)"
-                            ]
-                        ]
-                        [ Html.text text ]
-                    ]
-
-                Nothing ->
-                    []
-
-        swatchElement =
-            if config.hasSwatch then
-                [ Html.div
-                    [ Css.css
-                        [ Css.property "width" swatchSize
-                        , Css.property "height" swatchSize
-                        , Css.property "border-radius" "var(--theme-radius-sm)"
-                        , Css.property "border" "1px solid var(--theme-border)"
-                        , Css.property "background-color" value
-                        , Css.property "flex-shrink" "0"
-                        ]
-                    , Attr.attribute "aria-hidden" "true"
-                    ]
-                    []
-                ]
-            else
+        renderInput a =
+            Html.input
+                (a
+                    ++ [ Attr.placeholder settings.placeholderText
+                       , Attr.disabled settings.isDisabled
+                       , Attr.required settings.isRequired
+                       , Css.css
+                            (Styles.inputBase settings.size
+                                ++ [ Css.property "flex" "1"
+                                   , Css.property "min-width" "0"
+                                   , Css.property "width" "auto"
+                                   , Css.property "font-family" "var(--theme-font-family-mono)"
+                                   , Css.focusVisible
+                                        [ Css.property "outline" ("2px solid var(--" ++ focusColor ++ ")")
+                                        , Css.property "outline-offset" "2px"
+                                        ]
+                                   ]
+                            )
+                       ]
+                    ++ settings.htmlAttrs
+                )
                 []
 
-        inputElement =
-            Html.input
-                ([ Attr.type_ "text"
-                 , Attr.value value
-                 , Attr.placeholder config.placeholderText
-                 , Attr.disabled config.isDisabled
-                 , Css.css
-                    (Styles.inputBase config.size
-                        ++ [ Css.property "flex" "1"
-                           , Css.property "min-width" "0"
-                           , Css.property "width" "auto"
-                           , Css.property "font-family" "var(--theme-font-family-mono)"
-                           , Css.focusVisible
-                                [ Css.property "outline" ("2px solid var(--" ++ focusColor ++ ")")
-                                , Css.property "outline-offset" "2px"
-                                ]
-                           ]
-                    )
-                 , Attr.attribute "aria-label" "Color value"
-                 , Attr.attribute "aria-required" (boolStr config.isRequired)
-                 ]
-                    ++ config.htmlAttrs
+        renderPreview color a =
+            Html.div
+                (a
+                    ++ [ Attr.style "width" swatchSize
+                       , Attr.style "height" swatchSize
+                       , Attr.style "border-radius" "var(--theme-radius-sm)"
+                       , Attr.style "border" "1px solid var(--theme-border)"
+                       , Attr.style "background-color" (Channel.colorToCssRgba color)
+                       , Attr.style "flex-shrink" "0"
+                       , Attr.attribute "aria-hidden" "true"
+                       ]
                 )
                 []
     in
     Html.div
         [ Css.css
-            [ Css.property "display" "flex"
-            , Css.property "flex-direction" "column"
-            , Css.property "font-family" "var(--theme-font-family)"
+            [ Css.property "font-family" "var(--theme-font-family)"
+            , Css.nested "& > div"
+                [ Css.property "display" "flex"
+                , Css.property "flex-wrap" "wrap"
+                , Css.property "align-items" "center"
+                , Css.property "gap" "var(--theme-spacing-sm)"
+                ]
+            , Css.nested "& label"
+                [ Css.property "flex-basis" "100%"
+                , Styles.fontForSize settings.size
+                , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                , Css.property "color" "var(--theme-fg)"
+                ]
             ]
         ]
-        (labelElement
-            ++ [ Html.div
-                    [ Css.css
-                        [ Css.property "display" "flex"
-                        , Css.property "align-items" "center"
-                        , Css.property "gap" "var(--theme-spacing-sm)"
-                        ]
-                    ]
-                    (swatchElement ++ [ inputElement ])
-               ]
-        )
+        [ ColorUi.ColorField.view cfg
+            { toMsg = toMsg
+            , renderInput = renderInput
+            , renderPreview = if settings.hasSwatch then Just renderPreview else Nothing
+            }
+            state
+        ]
 
 
 -- INTERNAL HELPERS
@@ -316,11 +358,3 @@ swatchSizeForRecipeSize size =
 
         Recipe.Xl ->
             "32px"
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"

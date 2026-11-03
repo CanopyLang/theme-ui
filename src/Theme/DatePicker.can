@@ -1,14 +1,25 @@
 module Theme.DatePicker exposing
-    ( Attribute, view
+    ( State, Msg, OutMsg, Config
+    , config, init, update
+    , selectedDate, isOpen
+    , Attribute, view
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , placeholder, disabled, required, label
     , htmlAttributes
     )
 
-{-| Themed date picker combining a date input with a dropdown calendar.
-Renders a styled input that reveals a calendar popover for date selection.
-Styling comes from CSS custom properties -- no Theme record needed.
+{-| Themed date picker over `DateUi.DatePicker`: a read-only combobox field
+(`aria-haspopup="dialog"`, Enter/Space/ArrowDown open, Escape closes) and a
+popover dialog holding the themed calendar. date-ui owns the state and
+keyboard model; this module themes the field, popover and calendar.
+
+    Theme.DatePicker.init { today = today }
+    Theme.DatePicker.view PickerMsg (Theme.DatePicker.config "due" "Due date" today) [] model.picker
+
+# TEA (delegated to DateUi.DatePicker)
+@docs State, Msg, OutMsg, Config
+@docs config, init, update
+@docs selectedDate, isOpen
 
 # View
 @docs Attribute, view
@@ -19,54 +30,110 @@ Styling comes from CSS custom properties -- no Theme record needed.
 # Color Scheme
 @docs primary, secondary, accent, neutral, success, warning, danger
 
-# Options
-@docs placeholder, disabled, required, label
-
 # HTML
 @docs htmlAttributes
 -}
 
-import Css
+import Date exposing (Date)
 import Html
-import Html.Attributes as Attr
+import Theme.Internal.DateParts as DateParts
 import Theme.Recipe as Recipe
-import Theme.Styles as Styles
+import DateUi.DatePicker
+import Time
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque picker state. See `DateUi.DatePicker.State`. -}
+type alias State =
+    DateUi.DatePicker.State
+
+
+{-| Picker messages. See `DateUi.DatePicker.Msg`. -}
+type alias Msg =
+    DateUi.DatePicker.Msg
+
+
+{-| `DateSelected date`. See `DateUi.DatePicker.OutMsg`. -}
+type alias OutMsg =
+    DateUi.DatePicker.OutMsg
+
+
+{-| `{ id, label, today, minDate, maxDate, weekStart, placeholder }`. See `DateUi.DatePicker.Config`. -}
+type alias Config =
+    DateUi.DatePicker.Config
+
+
+{-| A config with an accessible label, no date bounds, Sunday first and a
+`YYYY-MM-DD` placeholder. -}
+config : String -> String -> Date -> Config
+config id label today =
+    { id = id
+    , label = label
+    , today = today
+    , minDate = Nothing
+    , maxDate = Nothing
+    , weekStart = Time.Sun
+    , placeholder = "YYYY-MM-DD"
+    }
+
+
+{-| Initialize closed, with nothing selected. -}
+init : { today : Date } -> State
+init =
+    DateUi.DatePicker.init
+
+
+{-| Process a picker message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    DateUi.DatePicker.update
+
+
+{-| The selected date, if any. -}
+selectedDate : State -> Maybe Date
+selectedDate =
+    DateUi.DatePicker.selectedDate
+
+
+{-| Whether the popover is open. -}
+isOpen : State -> Bool
+isOpen =
+    DateUi.DatePicker.isOpen
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed date picker. -}
+{-| Opaque attribute for the date picker's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
-    , placeholderText : String
-    , isDisabled : Bool
-    , isRequired : Bool
-    , labelText : Maybe String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
     , colorScheme = Recipe.Primary
-    , placeholderText = "Select a date"
-    , isDisabled = False
-    , isRequired = False
-    , labelText = Nothing
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
+
+
+look : Settings msg -> DateParts.Look
+look settings =
+    { size = settings.size, colorScheme = settings.colorScheme }
 
 
 -- SIZE
@@ -147,37 +214,10 @@ danger =
     Attribute (\c -> { c | colorScheme = Recipe.Danger })
 
 
--- OPTIONS
-
-
-{-| Set the placeholder text. Defaults to "Select a date". -}
-placeholder : String -> Attribute msg
-placeholder text =
-    Attribute (\c -> { c | placeholderText = text })
-
-
-{-| Mark the date picker as disabled. -}
-disabled : Attribute msg
-disabled =
-    Attribute (\c -> { c | isDisabled = True })
-
-
-{-| Mark the date picker as required. -}
-required : Attribute msg
-required =
-    Attribute (\c -> { c | isRequired = True })
-
-
-{-| Set a visible label above the date picker. -}
-label : String -> Attribute msg
-label text =
-    Attribute (\c -> { c | labelText = Just text })
-
-
 -- HTML
 
 
-{-| Add raw HTML attributes to the date picker container. -}
+{-| Add raw HTML attributes to the date picker's outer element. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -186,299 +226,29 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed date picker. Takes whether the calendar popover
-is open, the currently selected date string, and a list of attributes.
-
-    Theme.DatePicker.view False "2026-03-14"
-        [ Theme.DatePicker.label "Start date"
-        , Theme.DatePicker.required
-        ]
--}
-view : Bool -> String -> List (Attribute msg) -> Html.Html msg
-view isOpen value attrs =
+{-| Render the themed date picker. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
-        accentVar =
-            Styles.schemeVar config.colorScheme
-
-        borderRadius =
-            Styles.radiusForSize config.size
-
-        fontSize =
-            Styles.fontForSize config.size
-
-        labelElement =
-            case config.labelText of
-                Just text ->
-                    [ Html.label
-                        [ Css.css
-                            [ Css.property "display" "block"
-                            , Css.property "margin-bottom" "var(--theme-spacing-xs)"
-                            , Css.property "font-size" fontSize
-                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                            , Css.property "color" "var(--theme-fg)"
-                            ]
-                        ]
-                        [ Html.text text ]
-                    ]
-
-                Nothing ->
-                    []
-
-        displayValue =
-            if String.isEmpty value then
-                config.placeholderText
-            else
-                value
-
-        displayColor =
-            if String.isEmpty value then
-                "var(--theme-fg-muted)"
-            else
-                "var(--theme-fg)"
-
-        triggerButton =
-            Html.button
-                [ Css.css
-                    ([ Css.property "display" "flex"
-                     , Css.property "align-items" "center"
-                     , Css.property "justify-content" "space-between"
-                     , Css.property "width" "100%"
-                     , Css.property "padding" (Styles.paddingForSize config.size)
-                     , Css.property "font-size" fontSize
-                     , Css.property "font-family" "var(--theme-font-family)"
-                     , Css.property "line-height" "var(--theme-line-height-normal)"
-                     , Css.property "color" displayColor
-                     , Css.property "background-color" "var(--theme-bg)"
-                     , Css.property "border" "1px solid var(--theme-border)"
-                     , Css.property "border-radius" borderRadius
-                     , Css.property "cursor"
-                        (if config.isDisabled then "not-allowed" else "pointer")
-                     , Css.property "transition" "var(--theme-transition-fast)"
-                     , Css.property "text-align" "left"
-                     , Css.property "box-sizing" "border-box"
-                     , Css.hover
-                        [ Css.property "border-color" "var(--theme-border-hover)" ]
-                     , Css.focusVisible
-                        [ Css.property "outline" ("2px solid var(--" ++ accentVar ++ ")")
-                        , Css.property "outline-offset" "2px"
-                        ]
-                     , Css.active
-                        [ Css.property "transform" "scale(0.99)" ]
-                     ]
-                        ++ Styles.disabledStyle
-                    )
-                , Attr.disabled config.isDisabled
-                , Attr.attribute "aria-haspopup" "dialog"
-                , Attr.attribute "aria-expanded" (boolStr isOpen)
-                , Attr.attribute "aria-required" (boolStr config.isRequired)
-                ]
-                [ Html.span [] [ Html.text displayValue ]
-                , Html.span
-                    [ Css.css
-                        [ Css.property "font-size" "0.75em"
-                        , Css.property "color" "var(--theme-fg-muted)"
-                        , Css.property "margin-left" "var(--theme-spacing-sm)"
-                        ]
-                    ]
-                    [ Html.text "\u{1F4C5}" ]
-                ]
-
-        calendarPopover =
-            if isOpen then
-                [ Html.div
-                    [ Css.css
-                        [ Css.property "position" "absolute"
-                        , Css.property "top" "100%"
-                        , Css.property "left" "0"
-                        , Css.property "margin-top" "var(--theme-spacing-xs)"
-                        , Css.property "background-color" "var(--theme-bg)"
-                        , Css.property "border" "1px solid var(--theme-border)"
-                        , Css.property "border-radius" borderRadius
-                        , Css.property "box-shadow" "var(--theme-shadow-lg)"
-                        , Css.property "padding" "var(--theme-spacing-sm)"
-                        , Css.property "z-index" "100"
-                        ]
-                    , Attr.attribute "role" "dialog"
-                    , Attr.attribute "aria-modal" "false"
-                    , Attr.attribute "aria-label" "Choose date"
-                    ]
-                    [ viewMiniCalendar config accentVar ]
-                ]
-            else
-                []
+        l =
+            look settings
     in
-    Html.div
-        ([ Css.css
-            [ Css.property "display" "flex"
-            , Css.property "flex-direction" "column"
-            , Css.property "font-family" "var(--theme-font-family)"
-            , Css.property "position" "relative"
-            ]
-         ]
-            ++ config.htmlAttrs
+    DateParts.pickerWrapper settings.htmlAttrs
+        (DateUi.DatePicker.view cfg
+            { toMsg = toMsg
+            , renderField = DateParts.renderPickerField l
+            , renderPopover = DateParts.renderPopover l
+            , renderCalendar =
+                -- DatePicker replaces this toMsg with its own CalendarMsg wrapper.
+                { toMsg = \_ -> toMsg DateUi.DatePicker.ClosePicker
+                , renderGrid = DateParts.renderGrid l
+                , renderHeader = DateParts.renderHeader l
+                , renderDay = DateParts.singleDay l
+                , renderWeekday = DateParts.renderWeekday l
+                }
+            }
+            state
         )
-        (labelElement ++ [ triggerButton ] ++ calendarPopover)
-
-
-viewMiniCalendar : Config msg -> String -> Html.Html msg
-viewMiniCalendar config accentVar =
-    let
-        weekDays =
-            [ "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" ]
-
-        cellSize =
-            cellSizeForRecipeSize config.size
-    in
-    Html.div
-        [ Attr.attribute "role" "grid"
-        , Attr.attribute "aria-label" "Calendar"
-        ]
-        [ Html.div
-            [ Css.css
-                [ Css.property "display" "flex"
-                , Css.property "justify-content" "space-between"
-                , Css.property "align-items" "center"
-                , Css.property "padding-bottom" "var(--theme-spacing-xs)"
-                ]
-            ]
-            [ Html.button
-                [ Css.css
-                    [ Css.property "background" "none"
-                    , Css.property "border" "none"
-                    , Css.property "cursor" "pointer"
-                    , Css.property "color" "var(--theme-fg)"
-                    , Css.property "border-radius" "var(--theme-radius-sm)"
-                    , Css.property "transition" "var(--theme-transition-fast)"
-                    , Css.hover
-                        [ Css.property "background-color" "var(--theme-bg-hover)" ]
-                    , Css.focusVisible
-                        [ Css.property "outline" "2px solid var(--theme-ring)"
-                        , Css.property "outline-offset" "2px"
-                        ]
-                    ]
-                , Attr.attribute "aria-label" "Previous month"
-                ]
-                [ Html.text "\u{2039}" ]
-            , Html.span
-                [ Css.css
-                    [ Css.property "font-weight" "var(--theme-font-weight-semibold)"
-                    , Css.property "font-size" "0.9em"
-                    ]
-                ]
-                [ Html.text "March 2026" ]
-            , Html.button
-                [ Css.css
-                    [ Css.property "background" "none"
-                    , Css.property "border" "none"
-                    , Css.property "cursor" "pointer"
-                    , Css.property "color" "var(--theme-fg)"
-                    , Css.property "border-radius" "var(--theme-radius-sm)"
-                    , Css.property "transition" "var(--theme-transition-fast)"
-                    , Css.hover
-                        [ Css.property "background-color" "var(--theme-bg-hover)" ]
-                    , Css.focusVisible
-                        [ Css.property "outline" "2px solid var(--theme-ring)"
-                        , Css.property "outline-offset" "2px"
-                        ]
-                    ]
-                , Attr.attribute "aria-label" "Next month"
-                ]
-                [ Html.text "\u{203A}" ]
-            ]
-        , Html.div
-            [ Css.css
-                [ Css.property "display" "grid"
-                , Css.property "grid-template-columns" "repeat(7, 1fr)"
-                , Css.property "gap" "2px"
-                ]
-            ]
-            (List.map
-                (\wd ->
-                    Html.div
-                        [ Css.css
-                            [ Css.property "text-align" "center"
-                            , Css.property "padding" "2px"
-                            , Css.property "font-size" "0.8em"
-                            , Css.property "color" "var(--theme-fg-muted)"
-                            , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                            ]
-                        ]
-                        [ Html.text wd ]
-                )
-                weekDays
-            )
-        , Html.div
-            [ Css.css
-                [ Css.property "display" "grid"
-                , Css.property "grid-template-columns" "repeat(7, 1fr)"
-                , Css.property "gap" "2px"
-                ]
-            ]
-            (List.map
-                (\day ->
-                    Html.button
-                        [ Css.css
-                            [ Css.property "width" cellSize
-                            , Css.property "height" cellSize
-                            , Css.property "display" "flex"
-                            , Css.property "align-items" "center"
-                            , Css.property "justify-content" "center"
-                            , Css.property "border" "none"
-                            , Css.property "border-radius" "var(--theme-radius-full)"
-                            , Css.property "background-color" "transparent"
-                            , Css.property "color" "var(--theme-fg)"
-                            , Css.property "cursor" "pointer"
-                            , Css.property "font-family" "inherit"
-                            , Css.property "font-size" "0.85em"
-                            , Css.property "transition" "var(--theme-transition-fast)"
-                            , Css.hover
-                                [ Css.property "background-color" "var(--theme-bg-hover)" ]
-                            , Css.focusVisible
-                                [ Css.property "outline" "2px solid var(--theme-ring)"
-                                , Css.property "outline-offset" "2px"
-                                ]
-                            , Css.active
-                                [ Css.property "background-color" ("var(--" ++ accentVar ++ ")")
-                                , Css.property "color" ("var(--" ++ Styles.schemeFgVar config.colorScheme ++ ")")
-                                ]
-                            ]
-                        , Attr.attribute "role" "gridcell"
-                        ]
-                        [ Html.text (String.fromInt day) ]
-                )
-                (List.range 1 31)
-            )
-        ]
-
-
--- INTERNAL HELPERS
-
-
-cellSizeForRecipeSize : Recipe.Size -> String
-cellSizeForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            "22px"
-
-        Recipe.Sm ->
-            "26px"
-
-        Recipe.Md ->
-            "32px"
-
-        Recipe.Lg ->
-            "36px"
-
-        Recipe.Xl ->
-            "42px"
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then
-        "true"
-    else
-        "false"

@@ -1,79 +1,148 @@
 module Theme.ColorSlider exposing
-    ( Attribute, view
-    , Channel(..)
+    ( State, Msg, OutMsg, Config, Channel, Color
+    , config, init, update, subscriptions, channelValue, isDragging
+    , Attribute, view
     , xs, sm, md, lg, xl
-    , disabled
     , htmlAttributes
     )
 
-{-| Themed color channel slider. Renders a horizontal gradient track for a
-single color channel (hue, saturation, brightness, red, green, blue, or
-alpha) with a draggable thumb. Styling comes from CSS custom properties --
-no Theme record needed.
+{-| Themed color channel slider over `ColorUi.ColorSlider`. `ColorUi`
+owns the state, `role="slider"` ARIA values, arrow/Home/End keys, pointer
+dragging and the channel gradient; this module renders the themed track
+(over a checkerboard, so alpha is visible) and thumb.
+
+    import ColorUi.Internal.Channel exposing (Channel(..))
+
+    sliderConfig =
+        Theme.ColorSlider.config "hue" Hue model.color
+
+    Theme.ColorSlider.init { channelValue = 200 }
+    Theme.ColorSlider.view HueMsg sliderConfig [ Theme.ColorSlider.sm ] model.hue
+    Theme.ColorSlider.update sliderConfig msg model.hue
+    Theme.ColorSlider.subscriptions sliderConfig HueMsg model.hue
+
+The channel type and its constructors (`Red`, `Green`, `Blue`, `Alpha`,
+`Hue`, `Saturation`, `Lightness`) and the `Color` record come from
+`ColorUi.Internal.Channel`.
+
+# TEA (delegated to ColorUi.ColorSlider)
+@docs State, Msg, OutMsg, Config, Channel, Color
+@docs config, init, update, subscriptions, channelValue, isDragging
 
 # View
 @docs Attribute, view
 
-# Channel
-@docs Channel
-
 # Size
 @docs xs, sm, md, lg, xl
-
-# State
-@docs disabled
 
 # HTML
 @docs htmlAttributes
 -}
 
+import ColorUi.ColorSlider
+import ColorUi.Internal.Channel as Channel
 import Css
 import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
-import Theme.Styles as Styles
 
 
--- CHANNEL
+-- RE-EXPORTS
 
 
-{-| The color channel this slider controls. -}
-type Channel
-    = Hue
-    | Saturation
-    | Brightness
-    | Red
-    | Green
-    | Blue
-    | Alpha
+{-| Opaque slider state. See `ColorUi.ColorSlider.State`. -}
+type alias State =
+    ColorUi.ColorSlider.State
+
+
+{-| Slider messages. See `ColorUi.ColorSlider.Msg`. -}
+type alias Msg =
+    ColorUi.ColorSlider.Msg
+
+
+{-| `ValueChanged value`. See `ColorUi.ColorSlider.OutMsg`. -}
+type alias OutMsg =
+    ColorUi.ColorSlider.OutMsg
+
+
+{-| Behaviour configuration: `{ id, channel, color, disabled, trackWidth }`.
+`trackWidth` (px) is both the rendered track width and the pointer-drag
+scale. -}
+type alias Config =
+    ColorUi.ColorSlider.Config
+
+
+{-| A color channel. See `ColorUi.Internal.Channel.Channel`. -}
+type alias Channel =
+    Channel.Channel
+
+
+{-| RGBA color, channels 0-1 (canopy/color's `Color.Rgba`). -}
+type alias Color =
+    Channel.Color
+
+
+{-| A config for the given id, channel and current color: enabled, 200px
+wide track. -}
+config : String -> Channel -> Color -> Config
+config id channel color =
+    { id = id, channel = channel, color = color, disabled = False, trackWidth = 200 }
+
+
+{-| Initialize with a channel value. -}
+init : { channelValue : Float } -> State
+init =
+    ColorUi.ColorSlider.init
+
+
+{-| Process a slider message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    ColorUi.ColorSlider.update
+
+
+{-| Pointer-drag subscription; needed while dragging. -}
+subscriptions : Config -> (Msg -> msg) -> State -> Sub msg
+subscriptions cfg toMsg state =
+    Sub.map toMsg (ColorUi.ColorSlider.subscriptions cfg state)
+
+
+{-| Current channel value. -}
+channelValue : State -> Float
+channelValue =
+    ColorUi.ColorSlider.channelValue
+
+
+{-| Whether the thumb is being dragged. -}
+isDragging : State -> Bool
+isDragging =
+    ColorUi.ColorSlider.isDragging
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed color slider. -}
+{-| Opaque attribute for the slider's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
+type alias Settings msg =
     { size : Recipe.Size
-    , isDisabled : Bool
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
+defaultSettings : Settings msg
+defaultSettings =
     { size = Recipe.Md
-    , isDisabled = False
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
 
 
 -- SIZE
@@ -109,19 +178,10 @@ xl =
     Attribute (\c -> { c | size = Recipe.Xl })
 
 
--- STATE
-
-
-{-| Mark the color slider as disabled. -}
-disabled : Attribute msg
-disabled =
-    Attribute (\c -> { c | isDisabled = True })
-
-
 -- HTML
 
 
-{-| Add raw HTML attributes to the color slider container. -}
+{-| Add raw HTML attributes to the slider wrapper. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -130,96 +190,78 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color channel slider. Takes the channel type,
-the current value (0.0-1.0 for most channels, 0.0-360.0 for hue), and a
-list of attributes.
-
-    Theme.ColorSlider.view Hue 217.0 []
-    Theme.ColorSlider.view Alpha 0.8 []
--}
-view : Channel -> Float -> List (Attribute msg) -> Html.Html msg
-view channel value attrs =
+{-| Render the themed slider. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
         trackHeight =
-            trackHeightForRecipeSize config.size
+            trackHeightForRecipeSize settings.size
 
         thumbSize =
-            thumbSizeForRecipeSize config.size
+            thumbSizeForRecipeSize settings.size
 
-        borderRadius =
-            Styles.radiusForSize config.size
+        renderTrack info a =
+            Html.div
+                (a
+                    ++ [ Css.css
+                            [ Css.property "width" (String.fromFloat cfg.trackWidth ++ "px")
+                            , Css.property "height" trackHeight
+                            , Css.property "border-radius" "var(--theme-radius-full)"
+                            , Css.property "border" "1px solid var(--theme-border)"
+                            , Css.property "box-sizing" "border-box"
+                            , Css.property "cursor" (if cfg.disabled then "not-allowed" else "pointer")
+                            , Css.property "background" (info.gradient ++ ", " ++ checkerboard)
+                            , Css.property "background-size" "100% 100%, 8px 8px"
+                            ]
+                       ]
+                )
+                []
 
-        gradient =
-            gradientForChannel channel
-
-        channelLabel =
-            channelName channel
-
-        maxVal =
-            channelMax channel
-
-        normalizedPos =
-            value / maxVal * 100.0
-
-        posStr =
-            String.fromFloat normalizedPos ++ "%"
+        renderThumb _ a =
+            Html.div
+                (a
+                    ++ [ Css.css
+                            [ Css.property "top" "50%"
+                            , Css.property "width" thumbSize
+                            , Css.property "height" thumbSize
+                            , Css.property "transform" "translate(-50%, -50%)"
+                            , Css.property "border-radius" "50%"
+                            , Css.property "background-color" "white"
+                            , Css.property "border" "2px solid var(--theme-bg)"
+                            , Css.property "box-shadow" "var(--theme-shadow-sm), 0 0 0 1px var(--theme-border)"
+                            , Css.property "cursor" "grab"
+                            , Css.property "pointer-events" "none"
+                            , Css.focusVisible
+                                [ Css.property "outline" "2px solid var(--theme-ring)"
+                                , Css.property "outline-offset" "2px"
+                                ]
+                            ]
+                       ]
+                )
+                []
     in
     Html.div
         ([ Css.css
-            ([ Css.property "display" "flex"
-             , Css.property "flex-direction" "column"
-             , Css.property "gap" "var(--theme-spacing-xs)"
-             , Css.property "font-family" "var(--theme-font-family)"
-             ]
-                ++ Styles.disabledStyle
-            )
+            [ Css.property "position" "relative"
+            , Css.property "display" "inline-block"
+            , Css.property "padding" ("calc(" ++ thumbSize ++ " / 2) 0")
+            , Css.property "opacity" (if cfg.disabled then "0.5" else "1")
+            ]
          ]
-            ++ config.htmlAttrs
+            ++ settings.htmlAttrs
         )
-        [ Html.div
-            [ Css.css
-                [ Css.property "position" "relative"
-                , Css.property "width" "100%"
-                , Css.property "height" trackHeight
-                , Css.property "border-radius" borderRadius
-                , Css.property "background" gradient
-                , Css.property "border" "1px solid var(--theme-border)"
-                , Css.property "cursor"
-                    (if config.isDisabled then "not-allowed" else "pointer")
-                , Css.property "user-select" "none"
-                , Css.property "touch-action" "none"
-                , Css.focusVisible
-                    [ Css.property "outline" "2px solid var(--theme-ring)"
-                    , Css.property "outline-offset" "2px"
-                    ]
-                ]
-            , Attr.attribute "role" "slider"
-            , Attr.attribute "aria-label" channelLabel
-            , Attr.attribute "aria-valuemin" "0"
-            , Attr.attribute "aria-valuemax" (String.fromFloat maxVal)
-            , Attr.attribute "aria-valuenow" (String.fromFloat value)
-            , Attr.tabindex 0
-            ]
-            [ Html.div
-                [ Css.css
-                    [ Css.property "position" "absolute"
-                    , Css.property "left" posStr
-                    , Css.property "top" "50%"
-                    , Css.property "transform" "translate(-50%, -50%)"
-                    , Css.property "width" thumbSize
-                    , Css.property "height" thumbSize
-                    , Css.property "border-radius" "var(--theme-radius-full)"
-                    , Css.property "border" "2px solid white"
-                    , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
-                    , Css.property "pointer-events" "none"
-                    ]
-                ]
-                []
-            ]
+        [ ColorUi.ColorSlider.view cfg
+            { toMsg = toMsg, renderTrack = renderTrack, renderThumb = renderThumb }
+            state
         ]
+
+
+checkerboard : String
+checkerboard =
+    "repeating-conic-gradient(#ccc 0% 25%, transparent 0% 50%) 50% / 8px 8px"
 
 
 -- INTERNAL HELPERS
@@ -261,78 +303,3 @@ thumbSizeForRecipeSize size =
 
         Recipe.Xl ->
             "24px"
-
-
-gradientForChannel : Channel -> String
-gradientForChannel channel =
-    case channel of
-        Hue ->
-            "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
-
-        Saturation ->
-            "linear-gradient(to right, #808080, #ff0000)"
-
-        Brightness ->
-            "linear-gradient(to right, #000000, #ffffff)"
-
-        Red ->
-            "linear-gradient(to right, #000000, #ff0000)"
-
-        Green ->
-            "linear-gradient(to right, #000000, #00ff00)"
-
-        Blue ->
-            "linear-gradient(to right, #000000, #0000ff)"
-
-        Alpha ->
-            "linear-gradient(to right, transparent, #000000)"
-
-
-channelName : Channel -> String
-channelName channel =
-    case channel of
-        Hue ->
-            "Hue"
-
-        Saturation ->
-            "Saturation"
-
-        Brightness ->
-            "Brightness"
-
-        Red ->
-            "Red"
-
-        Green ->
-            "Green"
-
-        Blue ->
-            "Blue"
-
-        Alpha ->
-            "Alpha"
-
-
-channelMax : Channel -> Float
-channelMax channel =
-    case channel of
-        Hue ->
-            360.0
-
-        Saturation ->
-            1.0
-
-        Brightness ->
-            1.0
-
-        Red ->
-            255.0
-
-        Green ->
-            255.0
-
-        Blue ->
-            255.0
-
-        Alpha ->
-            1.0

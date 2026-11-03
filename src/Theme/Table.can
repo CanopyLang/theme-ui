@@ -1,23 +1,39 @@
 module Theme.Table exposing
-    ( Attribute, view
-    , Column, column
+    ( Attribute, view, static
+    , Column, column, sortableColumn
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
     , striped, bordered, hoverable
     , caption
     , htmlAttributes
+    , State, Msg, OutMsg, SortDirection, init, update, sortColumn, sortDirection
     )
 
-{-| Themed data table component. Renders a fully styled HTML table with
-column headers and row data, supporting striped rows, borders, and hover
-highlighting. Styling uses CSS custom properties -- no Theme record
-needed.
+{-| Themed data table.
+
+  - `static` renders a plain semantic `<table>` (native table semantics,
+    no ARIA roles, no state) -- use it for read-only data.
+  - `view` renders an interactive WAI-ARIA grid through `Ui.Table`:
+    sortable column headers (`aria-sort`, `SortChanged` out-message),
+    roving-tabindex cell focus and arrow / Home / End navigation.
+    The table renders rows in the order given: sort them in your
+    `update` when you receive `SortChanged`.
+
+```
+Theme.Table.static
+    [ Theme.Table.column "Name" (\u -> Html.text u.name) ]
+    users
+    [ Theme.Table.striped ]
+
+Theme.Table.view "users" TableMsg columns users [ Theme.Table.hoverable ] model.table
+Theme.Table.update columns users tableMsg model.table
+```
 
 # View
-@docs Attribute, view
+@docs Attribute, view, static
 
 # Columns
-@docs Column, column
+@docs Column, column, sortableColumn
 
 # Size
 @docs xs, sm, md, lg, xl
@@ -33,6 +49,9 @@ needed.
 
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.Table)
+@docs State, Msg, OutMsg, SortDirection, init, update, sortColumn, sortDirection
 -}
 
 import Css
@@ -40,27 +59,93 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Table
 
 
 -- COLUMN
 
 
-{-| Definition of a single table column. Contains a header label and a
-function that extracts cell content from a row datum. -}
+{-| A column: a stable key (used for sorting), a header label, a cell
+renderer and whether it is sortable (only meaningful for `view`). -}
 type alias Column row msg =
-    { header : String
+    { key : String
+    , header : String
     , viewCell : row -> Html.Html msg
+    , sortable : Bool
     }
 
 
-{-| Create a column definition from a header label and a cell renderer.
+{-| A non-sortable column. Its key is the header label.
 
     column "Name" (\user -> Html.text user.name)
 -}
 column : String -> (row -> Html.Html msg) -> Column row msg
 column header cellFn =
-    { header = header
-    , viewCell = cellFn
+    { key = header, header = header, viewCell = cellFn, sortable = False }
+
+
+{-| A sortable column with an explicit key (reported in `SortChanged`).
+
+    sortableColumn "name" "Name" (\user -> Html.text user.name)
+-}
+sortableColumn : String -> String -> (row -> Html.Html msg) -> Column row msg
+sortableColumn key header cellFn =
+    { key = key, header = header, viewCell = cellFn, sortable = True }
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque table state (sort and focused cell). See `Ui.Table.State`. -}
+type alias State =
+    Ui.Table.State
+
+
+{-| Table messages. See `Ui.Table.Msg`. -}
+type alias Msg =
+    Ui.Table.Msg
+
+
+{-| `SortChanged key direction`. See `Ui.Table.OutMsg`. -}
+type alias OutMsg =
+    Ui.Table.OutMsg
+
+
+{-| `Ascending | Descending | None`. See `Ui.Table.SortDirection`. -}
+type alias SortDirection =
+    Ui.Table.SortDirection
+
+
+{-| Initial state: unsorted, focus on the first cell. -}
+init : State
+init =
+    Ui.Table.init { id = "", columns = [], rowCount = 0, label = "" }
+
+
+{-| Process a message. Pass the same columns and rows as `view`. -}
+update : List (Column row msg) -> List row -> Msg -> State -> ( State, Maybe OutMsg )
+update columns rows =
+    Ui.Table.update (behaviour "" columns rows defaultConfig)
+
+
+{-| Key of the sorted column, if any. -}
+sortColumn : State -> Maybe String
+sortColumn =
+    Ui.Table.sortColumn
+
+
+{-| Current sort direction. -}
+sortDirection : State -> SortDirection
+sortDirection =
+    Ui.Table.sortDirection
+
+
+behaviour : String -> List (Column row msg) -> List row -> Config msg -> Ui.Table.Config
+behaviour id columns rows config =
+    { id = id
+    , columns = List.map (\c -> { id = c.key, label = c.header, sortable = c.sortable }) columns
+    , rowCount = List.length rows
+    , label = Maybe.withDefault "Table" config.captionText
     }
 
 
@@ -220,139 +305,184 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed data table. Takes a list of column definitions, a
-list of row data, and a list of attributes. No Theme argument needed --
-styling comes from the CSS cascade.
-
-    Theme.Table.view
-        [ Table.column "Name" (\u -> Html.text u.name)
-        , Table.column "Email" (\u -> Html.text u.email)
-        ]
-        users
-        [ Table.striped, Table.bordered ]
+{-| Render an interactive, sortable, keyboard-navigable grid. Takes an
+id, a message wrapper, columns, rows, attributes and the state.
 -}
-view : List (Column row msg) -> List row -> List (Attribute msg) -> Html.Html msg
-view columns rows attrs =
+view : String -> (Msg -> msg) -> List (Column row msg) -> List row -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg columns rows attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        cellPadding =
-            Styles.paddingForSize config.size
+        rowAt index =
+            List.head (List.drop index rows)
 
-        fontSize =
-            Styles.fontForSize config.size
+        columnAt index =
+            List.head (List.drop index columns)
 
-        headerBgVar =
-            headerBgVarForScheme config.colorScheme
+        sortableKeys =
+            List.filter .sortable columns |> List.map .key
 
-        headerFgVar =
-            headerFgVarForScheme config.colorScheme
-
-        borderAttr =
-            if config.isBordered then
-                "1px solid var(--theme-border)"
-            else
-                "none"
-
-        captionElement =
-            case config.captionText of
-                Just text ->
-                    [ Html.caption
-                        [ Css.css
-                            [ Css.property "padding" cellPadding
-                            , Css.property "font-size" fontSize
-                            , Css.property "color" "var(--theme-fg-muted)"
-                            , Css.property "text-align" "left"
-                            , Css.property "caption-side" "top"
-                            ]
-                        ]
-                        [ Html.text text ]
-                    ]
-
-                Nothing ->
-                    []
-
-        headerRow =
-            Html.thead []
-                [ Html.tr []
-                    (List.map
-                        (\col ->
-                            Html.th
-                                [ Css.css
-                                    [ Css.property "padding" cellPadding
-                                    , Css.property "font-size" fontSize
-                                    , Css.property "font-weight" "var(--theme-font-weight-semibold)"
-                                    , Css.property "text-align" "left"
-                                    , Css.property "background-color" headerBgVar
-                                    , Css.property "color" headerFgVar
-                                    , Css.property "border-bottom" "2px solid var(--theme-border)"
-                                    , Css.property "border" borderAttr
-                                    ]
-                                , Attr.attribute "scope" "col"
-                                ]
-                                [ Html.text col.header ]
+        viewCfg =
+            { toMsg = toMsg
+            , table = \a c -> Html.table (a ++ [ Css.css tableStyles ] ++ config.htmlAttrs) (viewCaption config ++ c)
+            , headerRow = \a c -> Html.thead [] [ Html.tr a c ]
+            , headerCell =
+                \col flags a ->
+                    Html.th
+                        (a
+                            ++ [ Attr.attribute "scope" "col"
+                               , Css.css
+                                    (headerCellStyles config
+                                        ++ (if List.member col.id sortableKeys then
+                                                [ Css.property "cursor" "pointer", Css.property "user-select" "none" ]
+                                            else
+                                                []
+                                           )
+                                    )
+                               ]
                         )
-                        columns
-                    )
-                ]
+                        [ Html.text col.label
+                        , Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text (sortGlyph flags.sortDirection) ]
+                        ]
+            , body = \a c -> Html.tbody a c
+            , row = \index a c -> Html.tr (a ++ [ Css.css (rowStyles config index) ]) c
+            , cell =
+                \r c a ->
+                    Html.td (a ++ [ Css.css (cellStyles config ++ Styles.focusRing) ])
+                        [ case ( rowAt r, columnAt c ) of
+                            ( Just datum, Just col ) ->
+                                col.viewCell datum
 
-        bodyRows =
-            Html.tbody []
-                (List.indexedMap
-                    (\idx row ->
-                        let
-                            rowBg =
-                                if config.isStriped && modBy 2 idx == 1 then
-                                    "var(--theme-bg-subtle)"
-                                else
-                                    "transparent"
+                            _ ->
+                                Html.text ""
+                        ]
+            }
+    in
+    Ui.Table.view (behaviour id columns rows config) viewCfg state
 
-                            hoverStyles =
-                                if config.isHoverable then
-                                    [ Css.hover
-                                        [ Css.property "background-color" "var(--theme-bg-subtle)" ]
-                                    ]
-                                else
-                                    []
-                        in
-                        Html.tr
-                            [ Css.css
-                                ([ Css.property "background-color" rowBg ]
-                                    ++ hoverStyles
-                                )
-                            ]
-                            (List.map
-                                (\col ->
-                                    Html.td
-                                        [ Css.css
-                                            [ Css.property "padding" cellPadding
-                                            , Css.property "font-size" fontSize
-                                            , Css.property "border-bottom" "1px solid var(--theme-border)"
-                                            , Css.property "border" borderAttr
-                                            , Css.property "color" "var(--theme-fg)"
-                                            ]
-                                        ]
-                                        [ col.viewCell row ]
-                                )
-                                columns
-                            )
-                    )
-                    rows
-                )
+
+{-| Render a static, read-only table with native table semantics. No
+state and no messages; `sortable` on columns is ignored.
+-}
+static : List (Column row msg) -> List row -> List (Attribute msg) -> Html.Html msg
+static columns rows attrs =
+    let
+        config =
+            List.foldl applyAttr defaultConfig attrs
     in
     Html.table
-        ([ Css.css
-            [ Css.property "width" "100%"
-            , Css.property "border-collapse" "collapse"
-            , Css.property "font-family" "var(--theme-font-family)"
-            , Css.property "line-height" "var(--theme-line-height-normal)"
-            ]
-         , Attr.attribute "role" "table"
-         ]
-            ++ config.htmlAttrs
+        ([ Css.css tableStyles ] ++ config.htmlAttrs)
+        (viewCaption config
+            ++ [ Html.thead []
+                    [ Html.tr []
+                        (List.map
+                            (\col ->
+                                Html.th [ Css.css (headerCellStyles config), Attr.attribute "scope" "col" ]
+                                    [ Html.text col.header ]
+                            )
+                            columns
+                        )
+                    ]
+               , Html.tbody []
+                    (List.indexedMap
+                        (\idx datum ->
+                            Html.tr [ Css.css (rowStyles config idx) ]
+                                (List.map (\col -> Html.td [ Css.css (cellStyles config) ] [ col.viewCell datum ]) columns)
+                        )
+                        rows
+                    )
+               ]
         )
-        (captionElement ++ [ headerRow, bodyRows ])
+
+
+viewCaption : Config msg -> List (Html.Html msg)
+viewCaption config =
+    case config.captionText of
+        Just text ->
+            [ Html.caption
+                [ Css.css
+                    [ Css.batch (Styles.paddingForSize config.size)
+                    , Styles.fontForSize config.size
+                    , Css.property "color" "var(--theme-fg-muted)"
+                    , Css.property "text-align" "left"
+                    , Css.property "caption-side" "top"
+                    ]
+                ]
+                [ Html.text text ]
+            ]
+
+        Nothing ->
+            []
+
+
+sortGlyph : SortDirection -> String
+sortGlyph direction =
+    case direction of
+        Ui.Table.Ascending ->
+            " \u{25B2}"
+
+        Ui.Table.Descending ->
+            " \u{25BC}"
+
+        Ui.Table.None ->
+            ""
+
+
+tableStyles : List Css.Style
+tableStyles =
+    [ Css.property "width" "100%"
+    , Css.property "border-collapse" "collapse"
+    , Css.property "font-family" "var(--theme-font-family)"
+    , Css.property "line-height" "var(--theme-line-height-normal)"
+    ]
+
+
+borderFor : Config msg -> String
+borderFor config =
+    if config.isBordered then
+        "1px solid var(--theme-border)"
+    else
+        "none"
+
+
+headerCellStyles : Config msg -> List Css.Style
+headerCellStyles config =
+    [ Css.batch (Styles.paddingForSize config.size)
+    , Styles.fontForSize config.size
+    , Css.property "font-weight" "var(--theme-font-weight-semibold)"
+    , Css.property "text-align" "left"
+    , Css.property "background-color" (headerBgVarForScheme config.colorScheme)
+    , Css.property "color" (headerFgVarForScheme config.colorScheme)
+    , Css.property "border" (borderFor config)
+    , Css.property "border-bottom" "2px solid var(--theme-border)"
+    ]
+
+
+rowStyles : Config msg -> Int -> List Css.Style
+rowStyles config idx =
+    [ Css.property "background-color"
+        (if config.isStriped && modBy 2 idx == 1 then
+            "var(--theme-bg-subtle)"
+         else
+            "transparent"
+        )
+    ]
+        ++ (if config.isHoverable then
+                [ Css.hover [ Css.property "background-color" "var(--theme-bg-subtle)" ] ]
+            else
+                []
+           )
+
+
+cellStyles : Config msg -> List Css.Style
+cellStyles config =
+    [ Css.batch (Styles.paddingForSize config.size)
+    , Styles.fontForSize config.size
+    , Css.property "border" (borderFor config)
+    , Css.property "border-bottom" "1px solid var(--theme-border)"
+    , Css.property "color" "var(--theme-fg)"
+    ]
 
 
 -- INTERNAL HELPERS

@@ -1,21 +1,38 @@
 module Theme.Select exposing
     ( Attribute, view
-    , Option, option
+    , Option, option, optionDisabled, Choices
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
     , placeholder, disabled, required, label
     , htmlAttributes
+    , State, Msg, OutMsg, init, update, isOpen
     )
 
-{-| Themed select dropdown component. Renders a styled trigger button with
-a dropdown list of options. No Theme record is needed -- the component
-reads all styling from CSS custom properties set by the theme provider.
+{-| Themed single-select wrapping `Ui.Select`. `Ui.Select` owns open/close
+state, the active option, typeahead and the `listbox`/`option` ARIA
+pattern with `aria-activedescendant`; this module supplies the trigger,
+listbox and option styling from the theme's CSS custom properties.
+
+The selected value lives in your model. React to `Ui.Select.Selected v`:
+
+    choices =
+        { options = [ Theme.Select.option "a" "Alpha", Theme.Select.option "b" "Beta" ]
+        , selected = model.choice
+        , toLabel = identity
+        }
+
+    Theme.Select.view "fruit" SelectMsg choices [ Theme.Select.label "Fruit" ] model.select
+
+    -- update
+    case Theme.Select.update choices msg model.select of
+        ( s, Just (Ui.Select.Selected v) ) -> { model | select = s, choice = Just v }
+        ( s, _ ) -> { model | select = s }
 
 # View
 @docs Attribute, view
 
 # Options
-@docs Option, option
+@docs Option, option, optionDisabled, Choices
 
 # Size
 @docs xs, sm, md, lg, xl
@@ -28,6 +45,9 @@ reads all styling from CSS custom properties set by the theme provider.
 
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.Select)
+@docs State, Msg, OutMsg, init, update, isOpen
 -}
 
 import Css
@@ -36,28 +56,89 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Select
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque select state. See `Ui.Select.State`. -}
+type alias State =
+    Ui.Select.State
+
+
+{-| Select messages. See `Ui.Select.Msg`. -}
+type alias Msg =
+    Ui.Select.Msg
+
+
+{-| `Selected value`, `Opened` or `Closed`. See `Ui.Select.OutMsg`. -}
+type alias OutMsg value =
+    Ui.Select.OutMsg value
+
+
+{-| A closed select. -}
+init : State
+init =
+    Ui.Select.init
+        { id = ""
+        , options = []
+        , selected = Nothing
+        , placeholder = ""
+        , disabled = False
+        , toLabel = \_ -> ""
+        }
+
+
+{-| Process a select message against the same `Choices` given to `view`. -}
+update : Choices value -> Msg -> State -> ( State, Maybe (OutMsg value) )
+update choices =
+    Ui.Select.update (toUiConfig "" "" False choices)
+
+
+{-| Whether the listbox is open. -}
+isOpen : State -> Bool
+isOpen =
+    Ui.Select.isOpen
 
 
 -- OPTION
 
 
-{-| A single select option with a value, display label, and selected state. -}
-type alias Option =
-    { value : String
-    , label : String
-    , isSelected : Bool
+{-| A selectable option. See `Ui.Select.Option`. -}
+type alias Option value =
+    Ui.Select.Option value
+
+
+{-| The options, the currently selected value (from your model) and how to
+label a value. -}
+type alias Choices value =
+    { options : List (Option value)
+    , selected : Maybe value
+    , toLabel : value -> String
     }
 
 
-{-| Create a select option.
+{-| An enabled option with a value and a label. -}
+option : value -> String -> Option value
+option val text =
+    { value = val, label = text, disabled = False }
 
-    option "us" "United States" True
--}
-option : String -> String -> Bool -> Option
-option value optionLabel isSelected =
-    { value = value
-    , label = optionLabel
-    , isSelected = isSelected
+
+{-| An option that cannot be selected. -}
+optionDisabled : value -> String -> Option value
+optionDisabled val text =
+    { value = val, label = text, disabled = True }
+
+
+toUiConfig : String -> String -> Bool -> Choices value -> Ui.Select.Config value
+toUiConfig id placeholderText isDisabled choices =
+    { id = id
+    , options = choices.options
+    , selected = choices.selected
+    , placeholder = placeholderText
+    , disabled = isDisabled
+    , toLabel = choices.toLabel
     }
 
 
@@ -214,18 +295,10 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed select. Takes whether the dropdown is open, a list
-of options, and a list of attributes. No Theme argument needed --
-styling comes from the CSS cascade.
-
-    Theme.Select.view False
-        [ Select.option "a" "Alpha" True
-        , Select.option "b" "Beta" False
-        ]
-        [ Select.label "Channel" ]
--}
-view : Bool -> List Option -> List (Attribute msg) -> Html.Html msg
-view isOpen options attrs =
+{-| Render a themed select: component id, message wrapper, choices,
+attributes and state. -}
+view : String -> (Msg -> msg) -> Choices value -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg choices attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
@@ -233,30 +306,15 @@ view isOpen options attrs =
         schemeVarName =
             Styles.schemeVar config.colorScheme
 
-        selectedOption =
-            List.filter .isSelected options
-
-        displayText =
-            case selectedOption of
-                sel :: _ ->
-                    sel.label
-
-                [] ->
-                    config.placeholderText
-
-        hasSelection =
-            case selectedOption of
-                _ :: _ ->
-                    True
-
-                [] ->
-                    False
+        subtleVar =
+            Styles.schemeSubtleVar config.colorScheme
 
         labelElement =
             case config.labelText of
                 Just text ->
                     [ Html.label
-                        [ Css.css
+                        [ Attr.for (id ++ "-trigger") -- Ui.Select gives its trigger the id "<id>-trigger"
+                        , Css.css
                             [ Css.display V.block
                             , Css.marginBottom (V.varValue "theme-spacing-xs")
                             , Styles.fontForSize config.size
@@ -270,112 +328,111 @@ view isOpen options attrs =
                 Nothing ->
                     []
 
-        triggerButton =
+        renderTrigger status triggerAttrs =
             Html.button
-                [ Css.css
-                    ([ Css.display V.flex_
-                     , Css.alignItems V.center
-                     , Css.justifyContent V.spaceBetween
-                     , Css.width (V.pct 100)
-                     ]
-                     ++ Styles.paddingForSize config.size
-                     ++ [ Styles.fontForSize config.size
-                     , Css.property "font-family" "inherit"
-                     , Css.lineHeight (V.varValue "theme-line-height-normal")
-                     , Css.color
-                        (if hasSelection then
-                            V.varValue "theme-fg"
-                         else
-                            V.varValue "theme-fg-muted"
-                        )
-                     , Css.backgroundColor (V.varValue "theme-bg")
-                     , Css.property "border" "1px solid var(--theme-border)"
-                     , Styles.radiusForSize config.size
-                     , Css.cursor
-                        (if config.isDisabled then V.notAllowed else V.pointer)
-                     , Css.property "transition" "var(--theme-transition-fast)"
-                     , Css.textAlign V.left_
-                     , Css.boxSizing V.borderBox
-                     , Css.hover
-                        [ Css.borderColor (V.varValue "theme-border-hover") ]
-                     ]
-                     ++ Styles.focusRing
-                     ++ Styles.disabledStyle
-                    )
-                , Attr.disabled config.isDisabled
-                , Attr.attribute "aria-haspopup" "listbox"
-                , Attr.attribute "aria-expanded" (boolStr isOpen)
-                , Attr.attribute "aria-required" (boolStr config.isRequired)
-                ]
-                [ Html.span [] [ Html.text displayText ]
+                (triggerAttrs
+                    ++ [ Attr.type_ "button"
+                       , Attr.disabled config.isDisabled
+                       , Attr.attribute "aria-required" (if config.isRequired then "true" else "false")
+                       , Css.css
+                            ([ Css.display V.flex_
+                             , Css.alignItems V.center
+                             , Css.justifyContent V.spaceBetween
+                             , Css.width (V.pct 100)
+                             ]
+                                ++ Styles.paddingForSize config.size
+                                ++ [ Styles.fontForSize config.size
+                                   , Css.property "font-family" "inherit"
+                                   , Css.lineHeight (V.varValue "theme-line-height-normal")
+                                   , Css.color
+                                        (case status.selectedLabel of
+                                            Just _ ->
+                                                V.varValue "theme-fg"
+
+                                            Nothing ->
+                                                V.varValue "theme-fg-muted"
+                                        )
+                                   , Css.backgroundColor (V.varValue "theme-bg")
+                                   , Css.property "border" "1px solid var(--theme-border)"
+                                   , Styles.radiusForSize config.size
+                                   , Css.cursor (if config.isDisabled then V.notAllowed else V.pointer)
+                                   , Css.property "transition" "var(--theme-transition-fast)"
+                                   , Css.textAlign V.left_
+                                   , Css.boxSizing V.borderBox
+                                   , Css.hover [ Css.borderColor (V.varValue "theme-border-hover") ]
+                                   ]
+                                ++ Styles.focusRing
+                                ++ Styles.disabledStyle
+                            )
+                       ]
+                )
+                [ Html.span [] [ Html.text (Maybe.withDefault config.placeholderText status.selectedLabel) ]
                 , Html.span
-                    [ Css.css
+                    [ Attr.attribute "aria-hidden" "true"
+                    , Css.css
                         [ Css.property "font-size" "0.65em"
                         , Css.color (V.varValue "theme-fg-muted")
                         , Css.property "margin-left" "var(--theme-spacing-sm)"
                         ]
                     ]
-                    [ Html.text (if isOpen then "\u{25B2}" else "\u{25BC}") ]
+                    [ Html.text (if status.isOpen then "\u{25B2}" else "\u{25BC}") ]
                 ]
 
-        dropdownList =
-            if isOpen then
-                [ Html.ul
-                    [ Css.css
-                        [ Css.position V.absolute
-                        , Css.property "top" "100%"
-                        , Css.left V.zero
-                        , Css.property "right" "0"
-                        , Css.property "margin" "var(--theme-spacing-xs) 0 0 0"
-                        , Css.property "padding" "var(--theme-spacing-xs)"
-                        , Css.property "list-style" "none"
-                        , Css.backgroundColor (V.varValue "theme-bg")
-                        , Css.property "border" "1px solid var(--theme-border)"
-                        , Styles.radiusForSize config.size
-                        , Css.property "box-shadow" "var(--theme-shadow-lg)"
-                        , Css.zIndex (V.int_ 100)
-                        , Css.property "max-height" "200px"
-                        , Css.overflowY V.auto
-                        ]
-                    , Attr.attribute "role" "listbox"
-                    ]
-                    (List.map
-                        (\opt ->
-                            Html.li
-                                [ Css.css
-                                    (Styles.paddingForSize config.size
-                                    ++ [ Styles.fontForSize config.size
-                                    , Css.cursor V.pointer
-                                    , Css.borderRadius (V.varValue "theme-radius-sm")
-                                    , Css.color
-                                        (if opt.isSelected then
+        renderListbox listAttrs children =
+            Html.ul
+                (listAttrs
+                    ++ [ Css.css
+                            [ Css.position V.absolute
+                            , Css.property "top" "100%"
+                            , Css.left V.zero
+                            , Css.property "right" "0"
+                            , Css.property "margin" "var(--theme-spacing-xs) 0 0 0"
+                            , Css.property "padding" "var(--theme-spacing-xs)"
+                            , Css.property "list-style" "none"
+                            , Css.backgroundColor (V.varValue "theme-bg")
+                            , Css.property "border" "1px solid var(--theme-border)"
+                            , Styles.radiusForSize config.size
+                            , Css.property "box-shadow" "var(--theme-shadow-lg)"
+                            , Css.zIndex (V.int_ 100)
+                            , Css.property "max-height" "200px"
+                            , Css.overflowY V.auto
+                            ]
+                       ]
+                )
+                children
+
+        renderOption opt status optAttrs =
+            Html.li
+                (optAttrs
+                    ++ [ Css.css
+                            (Styles.paddingForSize config.size
+                                ++ [ Styles.fontForSize config.size
+                                   , Css.cursor (if opt.disabled then V.notAllowed else V.pointer)
+                                   , Css.borderRadius (V.varValue "theme-radius-sm")
+                                   , Css.property "opacity" (if opt.disabled then "0.5" else "1")
+                                   , Css.color
+                                        (if status.isSelected then
                                             V.varValue schemeVarName
+
                                          else
                                             V.varValue "theme-fg"
                                         )
-                                    , Css.backgroundColor
-                                        (if opt.isSelected then
-                                            V.varValue (Styles.schemeSubtleVar config.colorScheme)
+                                   , Css.backgroundColor
+                                        (if status.isActive || status.isSelected then
+                                            V.varValue subtleVar
+
                                          else
                                             V.transparent
                                         )
-                                    , Css.property "transition" "var(--theme-transition-fast)"
-                                    , Css.hover
-                                        [ Css.backgroundColor
-                                            (V.varValue (Styles.schemeSubtleVar config.colorScheme))
-                                        ]
-                                    ])
-                                , Attr.attribute "role" "option"
-                                , Attr.attribute "aria-selected" (boolStr opt.isSelected)
-                                , Attr.attribute "data-value" opt.value
-                                ]
-                                [ Html.text opt.label ]
-                        )
-                        options
-                    )
-                ]
-            else
-                []
+                                   , Css.property "transition" "var(--theme-transition-fast)"
+                                   ]
+                            )
+                       ]
+                )
+                [ Html.text opt.label ]
+
+        uiConfig =
+            toUiConfig id config.placeholderText config.isDisabled choices
     in
     Html.div
         ([ Css.css
@@ -387,12 +444,13 @@ view isOpen options attrs =
          ]
             ++ config.htmlAttrs
         )
-        (labelElement ++ [ triggerButton ] ++ dropdownList)
-
-
--- INTERNAL HELPERS
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then "true" else "false"
+        (labelElement
+            ++ [ Ui.Select.view uiConfig
+                    { toMsg = toMsg
+                    , trigger = renderTrigger
+                    , option = renderOption
+                    , listbox = renderListbox
+                    }
+                    state
+               ]
+        )

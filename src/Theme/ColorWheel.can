@@ -1,117 +1,141 @@
 module Theme.ColorWheel exposing
-    ( Attribute, view
-    , xs, sm, md, lg, xl
-    , disabled, innerRadius
+    ( State, Msg, OutMsg, Config
+    , config, init, update, subscriptions, hue, isDragging
+    , Attribute, view
+    , innerRadius
     , htmlAttributes
     )
 
-{-| Themed color wheel component. Renders a circular hue ring with a
-draggable thumb for selecting a hue angle (0-360 degrees). Styling comes
-from CSS custom properties -- no Theme record needed.
+{-| Themed hue wheel over `ColorUi.ColorWheel`. `ColorUi` owns the
+state, the `role="slider"` thumb (0-360) with arrow keys, pointer dragging
+(via `subscriptions`) and the conic hue gradient; this module draws the
+ring and the themed thumb. The rendered diameter is `Config.wheelSize`.
+
+    Theme.ColorWheel.init { hue = 210 }
+    Theme.ColorWheel.view WheelMsg (Theme.ColorWheel.config "hue" model.color) [] model.wheel
+
+# TEA (delegated to ColorUi.ColorWheel)
+@docs State, Msg, OutMsg, Config
+@docs config, init, update, subscriptions, hue, isDragging
 
 # View
 @docs Attribute, view
 
-# Size
-@docs xs, sm, md, lg, xl
-
 # Options
-@docs disabled, innerRadius
+@docs innerRadius
 
 # HTML
 @docs htmlAttributes
 -}
 
+import ColorUi.ColorWheel
+import ColorUi.Internal.Channel as Channel
+import ColorUi.Internal.Gradient as Gradient
 import Css
 import Html
 import Html.Attributes as Attr
-import Theme.Recipe as Recipe
-import Theme.Styles as Styles
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque wheel state. See `ColorUi.ColorWheel.State`. -}
+type alias State =
+    ColorUi.ColorWheel.State
+
+
+{-| Wheel messages. See `ColorUi.ColorWheel.Msg`. -}
+type alias Msg =
+    ColorUi.ColorWheel.Msg
+
+
+{-| `HueChanged degrees`. See `ColorUi.ColorWheel.OutMsg`. -}
+type alias OutMsg =
+    ColorUi.ColorWheel.OutMsg
+
+
+{-| `{ id, color, disabled, wheelSize }`. -}
+type alias Config =
+    ColorUi.ColorWheel.Config
+
+
+{-| A 200px enabled wheel for the given id and color. -}
+config : String -> Channel.Color -> Config
+config id color =
+    { id = id, color = color, disabled = False, wheelSize = 200 }
+
+
+{-| Initialize with a hue in degrees. -}
+init : { hue : Float } -> State
+init =
+    ColorUi.ColorWheel.init
+
+
+{-| Process a wheel message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    ColorUi.ColorWheel.update
+
+
+{-| Pointer-drag subscription; needed while dragging. -}
+subscriptions : Config -> (Msg -> msg) -> State -> Sub msg
+subscriptions =
+    ColorUi.ColorWheel.subscriptions
+
+
+{-| Current hue in degrees. -}
+hue : State -> Float
+hue =
+    ColorUi.ColorWheel.hue
+
+
+{-| Whether the thumb is being dragged. -}
+isDragging : State -> Bool
+isDragging =
+    ColorUi.ColorWheel.isDragging
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed color wheel. -}
+{-| Opaque attribute for the component's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
-    { size : Recipe.Size
-    , isDisabled : Bool
-    , innerRadiusRatio : Float
+type alias Settings msg =
+    { innerRadiusRatio : Float
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
-    { size = Recipe.Md
-    , isDisabled = False
-    , innerRadiusRatio = 0.7
+defaultSettings : Settings msg
+defaultSettings =
+    { innerRadiusRatio = 0.7
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
-
-
--- SIZE
-
-
-{-| Extra-small color wheel. -}
-xs : Attribute msg
-xs =
-    Attribute (\c -> { c | size = Recipe.Xs })
-
-
-{-| Small color wheel. -}
-sm : Attribute msg
-sm =
-    Attribute (\c -> { c | size = Recipe.Sm })
-
-
-{-| Medium color wheel. This is the default. -}
-md : Attribute msg
-md =
-    Attribute (\c -> { c | size = Recipe.Md })
-
-
-{-| Large color wheel. -}
-lg : Attribute msg
-lg =
-    Attribute (\c -> { c | size = Recipe.Lg })
-
-
-{-| Extra-large color wheel. -}
-xl : Attribute msg
-xl =
-    Attribute (\c -> { c | size = Recipe.Xl })
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
 
 
 -- OPTIONS
 
 
-{-| Mark the color wheel as disabled. -}
-disabled : Attribute msg
-disabled =
-    Attribute (\c -> { c | isDisabled = True })
-
-
-{-| Set the inner radius ratio (0.0 to 1.0) to control the ring thickness.
-Defaults to 0.7 (30% ring width). Lower values produce a thicker ring. -}
+{-| Inner radius of the ring as a fraction of the outer radius (0 = full
+disc). Default 0.7. The thumb sits at 90% of the radius, so keep this
+below 0.85. -}
 innerRadius : Float -> Attribute msg
 innerRadius ratio =
-    Attribute (\c -> { c | innerRadiusRatio = clampFloat 0.1 0.95 ratio })
+    Attribute (\c -> { c | innerRadiusRatio = clamp 0 0.85 ratio })
 
 
 -- HTML
 
 
-{-| Add raw HTML attributes to the color wheel container. -}
+{-| Add raw HTML attributes to the wrapper element. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -120,174 +144,66 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed color wheel. Takes the currently selected hue angle
-(0-360) and a list of attributes.
-
-    Theme.ColorWheel.view 217 []
--}
-view : Int -> List (Attribute msg) -> Html.Html msg
-view hue attrs =
+{-| Render the themed hue wheel. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
-        wheelSize =
-            wheelSizeForRecipeSize config.size
+        size =
+            String.fromFloat cfg.wheelSize ++ "px"
 
-        wheelSizeInt =
-            wheelSizeIntForRecipeSize config.size
+        holePercent =
+            String.fromFloat (settings.innerRadiusRatio * 70.71) ++ "%"
 
-        halfSize =
-            wheelSizeInt // 2
+        ringMask =
+            "radial-gradient(circle, transparent " ++ holePercent ++ ", black calc(" ++ holePercent ++ " + 1px))"
 
-        innerPx =
-            toFloat halfSize * config.innerRadiusRatio
+        renderWheel a thumb =
+            Html.div
+                (a
+                    ++ [ Attr.style "background" "none"
+                       , Css.css
+                            [ Css.property "width" size
+                            , Css.property "height" size
+                            , Css.property "cursor" (if cfg.disabled then "not-allowed" else "pointer")
+                            , Css.property "opacity" (if cfg.disabled then "0.5" else "1")
+                            ]
+                       ]
+                )
+                [ Html.div
+                    [ Css.css
+                        [ Css.property "position" "absolute"
+                        , Css.property "inset" "0"
+                        , Css.property "border-radius" "50%"
+                        , Css.property "background" Gradient.conicHueGradient
+                        , Css.property "mask" ringMask
+                        , Css.property "-webkit-mask" ringMask
+                        ]
+                    ]
+                    []
+                , thumb
+                ]
 
-        innerSizeStr =
-            String.fromFloat (innerPx * 2) ++ "px"
-
-        thumbAngleRad =
-            toFloat hue * pi / 180.0
-
-        thumbRadius =
-            toFloat halfSize * (1.0 + config.innerRadiusRatio) / 2.0
-
-        thumbX =
-            toFloat halfSize + thumbRadius * cos thumbAngleRad
-
-        thumbY =
-            toFloat halfSize - thumbRadius * sin thumbAngleRad
-
-        thumbSize =
-            thumbSizeForRecipeSize config.size
-
-        hueStops =
-            "conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)"
+        renderThumb a =
+            Html.div (a ++ [ Css.css
+                            [ Css.property "width" "16px"
+                            , Css.property "height" "16px"
+                            , Css.property "border-radius" "var(--theme-radius-full)"
+                            , Css.property "border" "2px solid white"
+                            , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
+                            , Css.property "transform" "translate(-50%, -50%)"
+                            , Css.property "pointer-events" "none"
+                            , Css.property "box-sizing" "border-box"
+                            , Css.focusVisible
+                                [ Css.property "outline" "2px solid var(--theme-ring)"
+                                , Css.property "outline-offset" "2px"
+                                ]
+                            ] ]) []
     in
     Html.div
-        ([ Css.css
-            ([ Css.property "position" "relative"
-             , Css.property "width" wheelSize
-             , Css.property "height" wheelSize
-             , Css.property "border-radius" "50%"
-             , Css.property "background" hueStops
-             , Css.property "cursor"
-                (if config.isDisabled then "not-allowed" else "pointer")
-             , Css.property "user-select" "none"
-             , Css.property "touch-action" "none"
-             , Css.focusVisible
-                [ Css.property "outline" "2px solid var(--theme-ring)"
-                , Css.property "outline-offset" "2px"
-                ]
-             ]
-                ++ Styles.disabledStyle
-            )
-         , Attr.attribute "role" "slider"
-         , Attr.attribute "aria-label" "Color wheel"
-         , Attr.attribute "aria-valuemin" "0"
-         , Attr.attribute "aria-valuemax" "360"
-         , Attr.attribute "aria-valuenow" (String.fromInt hue)
-         , Attr.tabindex 0
-         ]
-            ++ config.htmlAttrs
+        ([ Css.css [ Css.property "display" "inline-block", Css.property "position" "relative" ] ]
+            ++ settings.htmlAttrs
         )
-        [ Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "top" "50%"
-                , Css.property "left" "50%"
-                , Css.property "transform" "translate(-50%, -50%)"
-                , Css.property "width" innerSizeStr
-                , Css.property "height" innerSizeStr
-                , Css.property "border-radius" "50%"
-                , Css.property "background-color" "var(--theme-bg)"
-                ]
-            ]
-            []
-        , Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "left" (String.fromFloat thumbX ++ "px")
-                , Css.property "top" (String.fromFloat thumbY ++ "px")
-                , Css.property "width" thumbSize
-                , Css.property "height" thumbSize
-                , Css.property "border-radius" "50%"
-                , Css.property "border" "2px solid white"
-                , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
-                , Css.property "transform" "translate(-50%, -50%)"
-                , Css.property "pointer-events" "none"
-                , Css.property "background-color" ("hsl(" ++ String.fromInt hue ++ ", 100%, 50%)")
-                ]
-            ]
-            []
-        ]
-
-
--- INTERNAL HELPERS
-
-
-wheelSizeForRecipeSize : Recipe.Size -> String
-wheelSizeForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            "120px"
-
-        Recipe.Sm ->
-            "160px"
-
-        Recipe.Md ->
-            "200px"
-
-        Recipe.Lg ->
-            "256px"
-
-        Recipe.Xl ->
-            "320px"
-
-
-wheelSizeIntForRecipeSize : Recipe.Size -> Int
-wheelSizeIntForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            120
-
-        Recipe.Sm ->
-            160
-
-        Recipe.Md ->
-            200
-
-        Recipe.Lg ->
-            256
-
-        Recipe.Xl ->
-            320
-
-
-thumbSizeForRecipeSize : Recipe.Size -> String
-thumbSizeForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            "14px"
-
-        Recipe.Sm ->
-            "16px"
-
-        Recipe.Md ->
-            "18px"
-
-        Recipe.Lg ->
-            "20px"
-
-        Recipe.Xl ->
-            "24px"
-
-
-clampFloat : Float -> Float -> Float -> Float
-clampFloat lo hi val =
-    if val < lo then
-        lo
-    else if val > hi then
-        hi
-    else
-        val
+        [ ColorUi.ColorWheel.view cfg { toMsg = toMsg, renderWheel = renderWheel, renderThumb = renderThumb } state ]

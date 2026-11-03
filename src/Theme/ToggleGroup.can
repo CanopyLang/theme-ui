@@ -1,22 +1,33 @@
 module Theme.ToggleGroup exposing
     ( Attribute, view
-    , Item, item
+    , Item, item, itemDisabled
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
     , solid, outline, ghost, subtle
-    , multiple
+    , multiple, vertical, disabled, label
     , htmlAttributes
+    , State, Msg, OutMsg, init, update, pressedItems
     )
 
-{-| Themed toggle button group. Renders a set of mutually exclusive (or
-multi-select) toggle buttons in a connected horizontal strip. Styling
-uses CSS custom properties -- no Theme record needed.
+{-| Themed toggle button group wrapping `Ui.ToggleGroup`. `Ui.ToggleGroup`
+owns the pressed state, `aria-pressed`, roving tabindex and arrow-key
+navigation; this module renders the connected strip of themed buttons.
+
+    items =
+        [ Theme.ToggleGroup.item "left" "L"
+        , Theme.ToggleGroup.item "center" "C"
+        , Theme.ToggleGroup.item "right" "R"
+        ]
+
+    Theme.ToggleGroup.init items [ "left" ]
+    Theme.ToggleGroup.view "align" AlignMsg items [ Theme.ToggleGroup.sm ] model.align
+    Theme.ToggleGroup.update items [ Theme.ToggleGroup.sm ] msg model.align
 
 # View
 @docs Attribute, view
 
 # Items
-@docs Item, item
+@docs Item, item, itemDisabled
 
 # Size
 @docs xs, sm, md, lg, xl
@@ -24,14 +35,17 @@ uses CSS custom properties -- no Theme record needed.
 # Color Scheme
 @docs primary, secondary, accent, neutral, success, warning, danger
 
-# Visual
+# Visual Style
 @docs solid, outline, ghost, subtle
 
-# Behavior
-@docs multiple
+# Behaviour
+@docs multiple, vertical, disabled, label
 
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.ToggleGroup)
+@docs State, Msg, OutMsg, init, update, pressedItems
 -}
 
 import Css
@@ -39,28 +53,73 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.ToggleGroup
 
 
 -- ITEM
 
 
-{-| A single toggle item with a value, label, and active state. -}
+{-| A toggle item: `{ id, label, disabled }`. See `Ui.ToggleGroup.Item`. -}
 type alias Item =
-    { value : String
-    , label : String
-    , isActive : Bool
-    }
+    Ui.ToggleGroup.Item
 
 
-{-| Create a toggle item.
+{-| Create an enabled toggle item from an id and a label. -}
+item : String -> String -> Item
+item id text =
+    { id = id, label = text, disabled = False }
 
-    item "bold" "B" True
--}
-item : String -> String -> Bool -> Item
-item value label isActive =
-    { value = value
-    , label = label
-    , isActive = isActive
+
+{-| Create a disabled toggle item. -}
+itemDisabled : String -> String -> Item
+itemDisabled id text =
+    { id = id, label = text, disabled = True }
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque toggle group state. See `Ui.ToggleGroup.State`. -}
+type alias State =
+    Ui.ToggleGroup.State
+
+
+{-| Toggle group messages. See `Ui.ToggleGroup.Msg`. -}
+type alias Msg =
+    Ui.ToggleGroup.Msg
+
+
+{-| `Changed pressedIds`. See `Ui.ToggleGroup.OutMsg`. -}
+type alias OutMsg =
+    Ui.ToggleGroup.OutMsg
+
+
+{-| Initialize with the items and the ids pressed initially. -}
+init : List Item -> List String -> State
+init items pressed =
+    Ui.ToggleGroup.initWithPressed (behaviour "" items defaultConfig) pressed
+
+
+{-| Process a message. Pass the same items and attributes as `view` so the
+mode (single/multiple) and disabled items agree. -}
+update : List Item -> List (Attribute msg) -> Msg -> State -> ( State, Maybe OutMsg )
+update items attrs =
+    Ui.ToggleGroup.update (behaviour "" items (List.foldl applyAttr defaultConfig attrs))
+
+
+{-| Ids of the currently pressed items. -}
+pressedItems : State -> List String
+pressedItems =
+    Ui.ToggleGroup.pressedItems
+
+
+behaviour : String -> List Item -> Config msg -> Ui.ToggleGroup.Config
+behaviour id items config =
+    { id = id
+    , items = items
+    , mode = if config.isMultiple then Ui.ToggleGroup.Multiple else Ui.ToggleGroup.Single
+    , orientation = if config.isVertical then Ui.ToggleGroup.Vertical else Ui.ToggleGroup.Horizontal
+    , disabled = config.isDisabled
     }
 
 
@@ -77,6 +136,9 @@ type alias Config msg =
     , colorScheme : Recipe.ColorScheme
     , visual : Recipe.Visual
     , isMultiple : Bool
+    , isVertical : Bool
+    , isDisabled : Bool
+    , labelText : String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
@@ -87,6 +149,9 @@ defaultConfig =
     , colorScheme = Recipe.Primary
     , visual = Recipe.Outline
     , isMultiple = False
+    , isVertical = False
+    , isDisabled = False
+    , labelText = "Toggle group"
     , htmlAttrs = []
     }
 
@@ -210,6 +275,24 @@ multiple =
     Attribute (\c -> { c | isMultiple = True })
 
 
+{-| Lay the buttons out vertically (Up/Down arrows move focus). -}
+vertical : Attribute msg
+vertical =
+    Attribute (\c -> { c | isVertical = True })
+
+
+{-| Disable the whole group. -}
+disabled : Attribute msg
+disabled =
+    Attribute (\c -> { c | isDisabled = True })
+
+
+{-| Accessible name for the group (`aria-label`). Default "Toggle group". -}
+label : String -> Attribute msg
+label text =
+    Attribute (\c -> { c | labelText = text })
+
+
 -- HTML
 
 
@@ -222,122 +305,101 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed toggle group from a list of items. No Theme argument
-needed -- styling comes from the CSS cascade.
-
-    Theme.ToggleGroup.view
-        [ ToggleGroup.item "left" "L" True
-        , ToggleGroup.item "center" "C" False
-        , ToggleGroup.item "right" "R" False
-        ]
-        [ ToggleGroup.outline, ToggleGroup.sm ]
+{-| Render a themed toggle group. Takes an id, a message wrapper, the
+items, attributes and the state.
 -}
-view : List Item -> List (Attribute msg) -> Html.Html msg
-view items attrs =
+view : String -> (Msg -> msg) -> List Item -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg items attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
-        padding =
-            Styles.paddingForSize config.size
-
-        fontSize =
-            Styles.fontForSize config.size
-
-        borderRadius =
-            Styles.radiusForSize config.size
-
         accentVar =
-            Styles.schemeVar config.colorScheme
+            "var(--" ++ Styles.schemeVar config.colorScheme ++ ")"
 
         accentFgVar =
-            Styles.schemeFgVar config.colorScheme
+            "var(--" ++ Styles.schemeFgVar config.colorScheme ++ ")"
 
         subtleVar =
-            Styles.schemeSubtleVar config.colorScheme
+            "var(--" ++ Styles.schemeSubtleVar config.colorScheme ++ ")"
 
-        itemCount =
-            List.length items
-    in
-    Html.div
-        ([ Css.css
-            [ Css.property "display" "inline-flex"
-            , Css.property "font-family" "var(--theme-font-family)"
-            ]
-         , Attr.attribute "role" "group"
-         , Attr.attribute "aria-label" "Toggle group"
-         ]
-            ++ config.htmlAttrs
-        )
-        (List.indexedMap
-            (\idx toggleItem ->
-                let
-                    isFirst =
-                        idx == 0
+        radius =
+            "var(--" ++ Styles.radiusVarForSize config.size ++ ")"
 
-                    isLast =
-                        idx == itemCount - 1
+        firstRadius =
+            if config.isVertical then
+                radius ++ " " ++ radius ++ " 0 0"
+            else
+                radius ++ " 0 0 " ++ radius
 
-                    radiusTL =
-                        if isFirst then borderRadius else "0"
+        lastRadius =
+            if config.isVertical then
+                "0 0 " ++ radius ++ " " ++ radius
+            else
+                "0 " ++ radius ++ " " ++ radius ++ " 0"
 
-                    radiusBL =
-                        if isFirst then borderRadius else "0"
+        overlap =
+            if config.isVertical then
+                "margin-top"
+            else
+                "margin-left"
 
-                    radiusTR =
-                        if isLast then borderRadius else "0"
+        renderItem toggleItem flags a =
+            Html.button
+                (a
+                    ++ [ Attr.type_ "button"
+                       , Attr.attribute "data-value" toggleItem.id
+                       , Css.css
+                            ([ Css.batch (Styles.paddingForSize config.size)
+                             , Styles.fontForSize config.size
+                             , Css.property "font-family" "inherit"
+                             , Css.property "font-weight" "var(--theme-font-weight-medium)"
+                             , Css.property "line-height" "var(--theme-line-height-tight)"
+                             , Css.property "border" "1px solid var(--theme-border)"
+                             , Css.property "border-radius" "0"
+                             , Css.property overlap "-1px"
+                             , Css.property "background-color" (activeColorForVisual config.visual accentVar subtleVar flags.isPressed)
+                             , Css.property "color" (activeFgForVisual config.visual accentVar accentFgVar flags.isPressed)
+                             , Css.property "cursor" "pointer"
+                             , Css.property "position" "relative"
+                             , Css.property "transition" "var(--theme-transition-fast)"
+                             , Css.property "white-space" "nowrap"
+                             , Css.firstChild
+                                [ Css.property "border-radius" firstRadius
+                                , Css.property overlap "0"
+                                ]
+                             , Css.lastChild [ Css.property "border-radius" lastRadius ]
+                             , Css.hover [ Css.property "background-color" subtleVar ]
+                             , Css.active [ Css.property "transform" "scale(0.98)" ]
+                             , Css.focusVisible
+                                [ Css.property "outline" "2px solid var(--theme-ring)"
+                                , Css.property "outline-offset" "2px"
+                                , Css.property "z-index" "1"
+                                ]
+                             , Css.nested "&[aria-disabled=\"true\"]" Styles.disabledStyle
+                             ]
+                            )
+                       ]
+                )
+                [ Html.text toggleItem.label ]
 
-                    radiusBR =
-                        if isLast then borderRadius else "0"
-
-                    itemRadius =
-                        radiusTL ++ " " ++ radiusTR ++ " " ++ radiusBR ++ " " ++ radiusBL
-
-                    bgColor =
-                        activeColorForVisual config.visual accentVar subtleVar toggleItem.isActive
-
-                    textColor =
-                        activeFgForVisual config.visual accentVar accentFgVar toggleItem.isActive
-
-                    marginLeft =
-                        if isFirst then
-                            "0"
-                        else
-                            "-1px"
-                in
-                Html.button
-                    [ Css.css
-                        [ Css.property "padding" padding
-                        , Css.property "font-size" fontSize
-                        , Css.property "font-family" "inherit"
-                        , Css.property "font-weight" "var(--theme-font-weight-medium)"
-                        , Css.property "line-height" "var(--theme-line-height-tight)"
-                        , Css.property "border" "1px solid var(--theme-border)"
-                        , Css.property "border-radius" itemRadius
-                        , Css.property "background-color" bgColor
-                        , Css.property "color" textColor
-                        , Css.property "cursor" "pointer"
-                        , Css.property "margin-left" marginLeft
-                        , Css.property "position" "relative"
-                        , Css.property "transition" "var(--theme-transition-fast)"
-                        , Css.property "white-space" "nowrap"
-                        , Css.hover
-                            [ Css.property "background-color" ("var(--" ++ subtleVar ++ ")") ]
-                        , Css.active
-                            [ Css.property "transform" "scale(0.98)" ]
-                        , Css.focusVisible
-                            [ Css.property "outline" "2px solid var(--theme-ring)"
-                            , Css.property "outline-offset" "2px"
-                            , Css.property "z-index" "1"
+        renderGroup a children =
+            Html.div
+                (a
+                    ++ [ Attr.attribute "aria-label" config.labelText
+                       , Css.css
+                            [ Css.property "display" "inline-flex"
+                            , Css.property "flex-direction" (if config.isVertical then "column" else "row")
+                            , Css.property "font-family" "var(--theme-font-family)"
                             ]
-                        ]
-                    , Attr.attribute "aria-pressed" (boolStr toggleItem.isActive)
-                    , Attr.attribute "data-value" toggleItem.value
-                    ]
-                    [ Html.text toggleItem.label ]
-            )
-            items
-        )
+                       ]
+                    ++ config.htmlAttrs
+                )
+                children
+    in
+    Ui.ToggleGroup.view (behaviour id items config)
+        { toMsg = toMsg, group = renderGroup, item = renderItem }
+        state
 
 
 -- INTERNAL HELPERS
@@ -350,16 +412,16 @@ activeColorForVisual visual accentVar subtleVar isActive =
     else
         case visual of
             Recipe.Solid ->
-                "var(--" ++ accentVar ++ ")"
+                accentVar
 
             Recipe.Outline ->
-                "var(--" ++ subtleVar ++ ")"
+                subtleVar
 
             Recipe.Ghost ->
                 "transparent"
 
             Recipe.Subtle ->
-                "var(--" ++ subtleVar ++ ")"
+                subtleVar
 
 
 activeFgForVisual : Recipe.Visual -> String -> String -> Bool -> String
@@ -369,18 +431,13 @@ activeFgForVisual visual accentVar accentFgVar isActive =
     else
         case visual of
             Recipe.Solid ->
-                "var(--" ++ accentFgVar ++ ")"
+                accentFgVar
 
             Recipe.Outline ->
-                "var(--" ++ accentVar ++ ")"
+                accentVar
 
             Recipe.Ghost ->
-                "var(--" ++ accentVar ++ ")"
+                accentVar
 
             Recipe.Subtle ->
-                "var(--" ++ accentVar ++ ")"
-
-
-boolStr : Bool -> String
-boolStr val =
-    if val then "true" else "false"
+                accentVar

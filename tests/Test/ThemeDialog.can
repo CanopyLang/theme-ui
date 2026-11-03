@@ -1,101 +1,68 @@
 module Test.ThemeDialog exposing (main)
 
-{-| Tests for Theme.Dialog themed wrapper rendering. -}
+{-| Theme.Dialog delegates state and behaviour to Ui.Dialog. -}
 
 import Html
-import Theme
 import Theme.Dialog as Dialog
+import Ui.Dialog exposing (Msg(..), OutMsg(..))
 import Test exposing (Test, describe, test)
 import Expect
+
+
+cfg : Dialog.Config
+cfg =
+    { id = "confirm", modal = True, closeOnOverlayClick = True, closeOnEscape = True }
 
 
 main : Test
 main =
     describe "Theme.Dialog"
-        [ test "view renders nothing when closed" <| \_ ->
+        [ test "init is closed" <| \_ ->
+            Expect.equal (Dialog.isOpen (Dialog.init cfg)) False
+        , test "Open opens the dialog" <| \_ ->
+            Dialog.init cfg
+                |> Dialog.update Open
+                |> Tuple.first
+                |> Dialog.isOpen
+                |> Expect.equal True
+        , test "Escape closes and reports Closed" <| \_ ->
+            Dialog.init cfg
+                |> Dialog.open
+                |> Dialog.update EscapePressed
+                |> Tuple.mapFirst Dialog.isOpen
+                |> Expect.equal ( False, Just Closed )
+        , test "overlay click closes when configured" <| \_ ->
+            Dialog.init cfg
+                |> Dialog.open
+                |> Dialog.update OverlayClicked
+                |> Tuple.first
+                |> Dialog.isOpen
+                |> Expect.equal False
+        , test "overlay click is ignored when disabled" <| \_ ->
+            Dialog.init { cfg | closeOnOverlayClick = False }
+                |> Dialog.open
+                |> Dialog.update OverlayClicked
+                |> Tuple.first
+                |> Dialog.isOpen
+                |> Expect.equal True
+        , test "close closes programmatically" <| \_ ->
+            Dialog.init cfg
+                |> Dialog.open
+                |> Dialog.close
+                |> Dialog.isOpen
+                |> Expect.equal False
+        , test "renders closed and open with every option" <| \_ ->
             let
-                _ = Dialog.view False
-                    [ Html.text "Content" ]
-                    []
-            in
-            Expect.pass
-        , test "view renders dialog when open" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Content" ]
-                    []
-            in
-            Expect.pass
-        , test "view renders with title" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Body" ]
-                    [ Dialog.title "Confirm Action" ]
-            in
-            Expect.pass
-        , test "view renders with closable false" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Body" ]
-                    [ Dialog.closable False ]
-            in
-            Expect.pass
-        , test "view renders with title and closable" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Body" ]
-                    [ Dialog.title "Save"
-                    , Dialog.closable True
+                attrs =
+                    [ Dialog.title "Delete?", Dialog.description "Cannot be undone"
+                    , Dialog.triggerLabel "Delete", Dialog.closable True, Dialog.danger, Dialog.lg
                     ]
-            in
-            Expect.pass
-        , test "view renders with xs size" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Small" ]
-                    [ Dialog.xs ]
-            in
-            Expect.pass
-        , test "view renders with xl size" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Large" ]
-                    [ Dialog.xl ]
-            in
-            Expect.pass
-        , test "view renders with primary color scheme" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Body" ]
-                    [ Dialog.primary ]
-            in
-            Expect.pass
-        , test "view renders with danger color scheme" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Delete?" ]
-                    [ Dialog.danger, Dialog.title "Warning" ]
-            in
-            Expect.pass
-        , test "view renders with combined attributes" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.text "Body" ]
-                    [ Dialog.title "Confirm"
-                    , Dialog.lg
-                    , Dialog.accent
-                    , Dialog.closable True
-                    ]
-            in
-            Expect.pass
-        , test "view renders with multiple children" <| \_ ->
-            let
-                _ = Dialog.view True
-                    [ Html.p [] [ Html.text "Line 1" ]
-                    , Html.p [] [ Html.text "Line 2" ]
-                    , Html.button [] [ Html.text "OK" ]
-                    ]
-                    [ Dialog.title "Multi" ]
+
+                closed =
+                    Dialog.view "confirm" identity [ Html.text "Body" ] attrs (Dialog.init cfg)
+
+                opened =
+                    Dialog.view "confirm" identity [ Html.text "Body" ] attrs (Dialog.open (Dialog.init cfg))
             in
             Expect.pass
         ]

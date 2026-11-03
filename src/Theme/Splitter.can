@@ -3,13 +3,22 @@ module Theme.Splitter exposing
     , horizontal, vertical
     , xs, sm, md, lg, xl
     , primary, secondary, accent, neutral, success, warning, danger
-    , initialPosition, minSize
+    , defaultPosition, minPosition, maxPosition, step, largeStep
     , htmlAttributes
+    , State, Msg, OutMsg, init, update, position, setPosition, isCollapsed
     )
 
-{-| Themed resizable split pane component. Renders two regions separated
-by a draggable divider that users can reposition to allocate space between
-the panels. Styling uses CSS custom properties -- no Theme record needed.
+{-| Themed resizable split pane wrapping `Ui.Splitter`. `Ui.Splitter`
+owns the state, the `role="separator"` ARIA attributes and the keyboard
+behaviour (arrows, Page Up/Down, Home/End, Enter to collapse/restore);
+this module styles the container, panes and divider from the theme's CSS
+custom properties.
+
+    Theme.Splitter.view "split" SplitMsg left right attrs model.split
+
+    -- init/update take the same attributes so the range agrees:
+    Theme.Splitter.init attrs
+    Theme.Splitter.update attrs splitMsg model.split
 
 # View
 @docs Attribute, view
@@ -23,11 +32,14 @@ the panels. Styling uses CSS custom properties -- no Theme record needed.
 # Color Scheme
 @docs primary, secondary, accent, neutral, success, warning, danger
 
-# Configuration
-@docs initialPosition, minSize
+# Range
+@docs defaultPosition, minPosition, maxPosition, step, largeStep
 
 # HTML
 @docs htmlAttributes
+
+# TEA (delegated to Ui.Splitter)
+@docs State, Msg, OutMsg, init, update, position, setPosition, isCollapsed
 -}
 
 import Css
@@ -35,6 +47,67 @@ import Html
 import Html.Attributes as Attr
 import Theme.Recipe as Recipe
 import Theme.Styles as Styles
+import Ui.Splitter
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque splitter state. See `Ui.Splitter.State`. -}
+type alias State =
+    Ui.Splitter.State
+
+
+{-| Splitter messages. See `Ui.Splitter.Msg`. -}
+type alias Msg =
+    Ui.Splitter.Msg
+
+
+{-| `PositionChanged`, `Collapsed`, `Restored`. See `Ui.Splitter.OutMsg`. -}
+type alias OutMsg =
+    Ui.Splitter.OutMsg
+
+
+{-| Initialize state from the same attributes passed to `view`. -}
+init : List (Attribute msg) -> State
+init attrs =
+    Ui.Splitter.init (behaviour "" (List.foldl applyAttr defaultConfig attrs))
+
+
+{-| Process a splitter message. Pass the same attributes as `view`. -}
+update : List (Attribute msg) -> Msg -> State -> ( State, Maybe OutMsg )
+update attrs =
+    Ui.Splitter.update (behaviour "" (List.foldl applyAttr defaultConfig attrs))
+
+
+{-| Current first-pane percentage. -}
+position : State -> Float
+position =
+    Ui.Splitter.position
+
+
+{-| Set the first-pane percentage. -}
+setPosition : Float -> State -> State
+setPosition =
+    Ui.Splitter.setPosition
+
+
+{-| Whether the splitter is collapsed. -}
+isCollapsed : State -> Bool
+isCollapsed =
+    Ui.Splitter.isCollapsed
+
+
+behaviour : String -> Config msg -> Ui.Splitter.Config
+behaviour id config =
+    { id = id
+    , orientation = config.orientation
+    , min = config.minimum
+    , max = config.maximum
+    , step = config.stepSize
+    , largeStep = config.largeStepSize
+    , defaultPosition = config.defaultPos
+    }
 
 
 -- ATTRIBUTE
@@ -45,28 +118,29 @@ type Attribute msg
     = Attribute (Config msg -> Config msg)
 
 
-type Orientation
-    = Horizontal
-    | Vertical
-
-
 type alias Config msg =
-    { orientation : Orientation
+    { orientation : Ui.Splitter.Orientation
     , size : Recipe.Size
     , colorScheme : Recipe.ColorScheme
-    , position : String
-    , minPanelSize : String
+    , minimum : Float
+    , maximum : Float
+    , stepSize : Float
+    , largeStepSize : Float
+    , defaultPos : Float
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
 defaultConfig : Config msg
 defaultConfig =
-    { orientation = Horizontal
+    { orientation = Ui.Splitter.Horizontal
     , size = Recipe.Md
     , colorScheme = Recipe.Neutral
-    , position = "50%"
-    , minPanelSize = "10%"
+    , minimum = 0
+    , maximum = 100
+    , stepSize = 1
+    , largeStepSize = 10
+    , defaultPos = 50
     , htmlAttrs = []
     }
 
@@ -82,13 +156,13 @@ applyAttr (Attribute f) config =
 {-| Horizontal split with panels side by side. This is the default. -}
 horizontal : Attribute msg
 horizontal =
-    Attribute (\c -> { c | orientation = Horizontal })
+    Attribute (\c -> { c | orientation = Ui.Splitter.Horizontal })
 
 
 {-| Vertical split with panels stacked top and bottom. -}
 vertical : Attribute msg
 vertical =
-    Attribute (\c -> { c | orientation = Vertical })
+    Attribute (\c -> { c | orientation = Ui.Splitter.Vertical })
 
 
 -- SIZE
@@ -172,16 +246,35 @@ danger =
 -- CONFIGURATION
 
 
-{-| Set the initial divider position as a CSS length. Defaults to "50%". -}
-initialPosition : String -> Attribute msg
-initialPosition pos =
-    Attribute (\c -> { c | position = pos })
+{-| Initial position of the divider, as a percentage of the container
+given to the first pane (0-100). Default 50. Used by `init`. -}
+defaultPosition : Float -> Attribute msg
+defaultPosition v =
+    Attribute (\c -> { c | defaultPos = v })
 
 
-{-| Set the minimum panel size as a CSS length. Defaults to "10%". -}
-minSize : String -> Attribute msg
-minSize value =
-    Attribute (\c -> { c | minPanelSize = value })
+{-| Smallest allowed first-pane percentage. Default 0. -}
+minPosition : Float -> Attribute msg
+minPosition v =
+    Attribute (\c -> { c | minimum = v })
+
+
+{-| Largest allowed first-pane percentage. Default 100. -}
+maxPosition : Float -> Attribute msg
+maxPosition v =
+    Attribute (\c -> { c | maximum = v })
+
+
+{-| Arrow-key step in percent. Default 1. -}
+step : Float -> Attribute msg
+step v =
+    Attribute (\c -> { c | stepSize = v })
+
+
+{-| Page Up / Page Down step in percent. Default 10. -}
+largeStep : Float -> Attribute msg
+largeStep v =
+    Attribute (\c -> { c | largeStepSize = v })
 
 
 -- HTML
@@ -196,129 +289,98 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed splitter with two panels. The first two `Html.Html`
-arguments are the content of the first and second panels respectively.
-No Theme argument needed -- styling comes from the CSS cascade.
+{-| Render a themed splitter. Takes an id, a message wrapper, the two
+pane contents, attributes and the state. The first pane's size follows
+`position`; the divider is focusable and resized with the keyboard.
 
-    Theme.Splitter.view
-        (Html.text "Left panel")
-        (Html.text "Right panel")
+    Theme.Splitter.view "split" SplitMsg
+        (Html.text "Left") (Html.text "Right")
         [ Theme.Splitter.horizontal ]
+        model.split
 -}
-view : Html.Html msg -> Html.Html msg -> List (Attribute msg) -> Html.Html msg
-view panelA panelB attrs =
+view : String -> (Msg -> msg) -> Html.Html msg -> Html.Html msg -> List (Attribute msg) -> State -> Html.Html msg
+view id toMsg panelA panelB attrs state =
     let
         config =
             List.foldl applyAttr defaultConfig attrs
 
         isHorizontal =
-            case config.orientation of
-                Horizontal ->
-                    True
-
-                Vertical ->
-                    False
-
-        direction =
-            if isHorizontal then
-                "row"
-            else
-                "column"
+            config.orientation == Ui.Splitter.Horizontal
 
         dividerWidth =
             dividerSizeForRecipeSize config.size
 
-        dividerCursor =
-            if isHorizontal then
-                "col-resize"
-            else
-                "row-resize"
-
-        dividerColorVar =
-            dividerColorForScheme config.colorScheme
-
-        panelAStyles =
-            if isHorizontal then
-                [ Css.property "width" config.position
-                , Css.property "min-width" config.minPanelSize
-                ]
-            else
-                [ Css.property "height" config.position
-                , Css.property "min-height" config.minPanelSize
-                ]
-
-        dividerDimensionStyles =
-            if isHorizontal then
-                [ Css.property "width" dividerWidth
-                , Css.property "height" "100%"
-                ]
-            else
-                [ Css.property "height" dividerWidth
-                , Css.property "width" "100%"
-                ]
+        viewCfg =
+            { toMsg = toMsg
+            , container =
+                \a c ->
+                    Html.div
+                        (a
+                            ++ [ Css.css
+                                    [ Css.property "display" "flex"
+                                    , Css.property "flex-direction" (if isHorizontal then "row" else "column")
+                                    , Css.property "width" "100%"
+                                    , Css.property "height" "100%"
+                                    , Css.property "font-family" "var(--theme-font-family)"
+                                    ]
+                               ]
+                            ++ config.htmlAttrs
+                        )
+                        c
+            , primaryPane =
+                \a ->
+                    Html.div
+                        (a
+                            ++ [ Css.css
+                                    [ Css.property "overflow" "auto"
+                                    , Css.property "flex-shrink" "0"
+                                    , Css.property "flex-grow" "0"
+                                    ]
+                               ]
+                        )
+                        [ panelA ]
+            , secondaryPane =
+                \a ->
+                    Html.div
+                        (a ++ [ Css.css [ Css.property "flex" "1", Css.property "overflow" "auto" ] ])
+                        [ panelB ]
+            , handle =
+                \a ->
+                    Html.div
+                        (a
+                            ++ [ Css.css
+                                    [ Css.property "background-color" (dividerColorForScheme config.colorScheme)
+                                    , Css.property "cursor" (if isHorizontal then "col-resize" else "row-resize")
+                                    , Css.property "flex-shrink" "0"
+                                    , Css.property "user-select" "none"
+                                    , Css.property "display" "flex"
+                                    , Css.property "align-items" "center"
+                                    , Css.property "justify-content" "center"
+                                    , Css.property "transition" "var(--theme-transition-fast)"
+                                    , Css.property (if isHorizontal then "width" else "height") dividerWidth
+                                    , Css.hover [ Css.property "opacity" "0.8" ]
+                                    , Css.focusVisible
+                                        [ Css.property "outline" "2px solid var(--theme-ring)"
+                                        , Css.property "outline-offset" "2px"
+                                        ]
+                                    ]
+                               ]
+                        )
+                        [ Html.div
+                            [ Css.css
+                                [ Css.property "width" (if isHorizontal then "4px" else "20px")
+                                , Css.property "height" (if isHorizontal then "20px" else "4px")
+                                , Css.property "border-radius" "var(--theme-radius-full)"
+                                , Css.property "background-color" "var(--theme-fg-muted)"
+                                , Css.property "opacity" "0.5"
+                                ]
+                            , Attr.attribute "aria-hidden" "true"
+                            ]
+                            []
+                        ]
+            }
     in
-    Html.div
-        ([ Css.css
-            [ Css.property "display" "flex"
-            , Css.property "flex-direction" direction
-            , Css.property "width" "100%"
-            , Css.property "height" "100%"
-            , Css.property "font-family" "var(--theme-font-family)"
-            ]
-         , Attr.attribute "role" "group"
-         ]
-            ++ config.htmlAttrs
-        )
-        [ Html.div
-            [ Css.css
-                ([ Css.property "overflow" "auto" ] ++ panelAStyles)
-            , Attr.attribute "role" "region"
-            ]
-            [ panelA ]
-        , Html.div
-            [ Css.css
-                ([ Css.property "background-color" dividerColorVar
-                 , Css.property "cursor" dividerCursor
-                 , Css.property "flex-shrink" "0"
-                 , Css.property "user-select" "none"
-                 , Css.property "display" "flex"
-                 , Css.property "align-items" "center"
-                 , Css.property "justify-content" "center"
-                 , Css.property "transition" "var(--theme-transition-fast)"
-                 , Css.hover
-                    [ Css.property "opacity" "0.8" ]
-                 , Css.focusVisible
-                    [ Css.property "outline" "2px solid var(--theme-ring)"
-                    , Css.property "outline-offset" "2px"
-                    ]
-                 ]
-                 ++ dividerDimensionStyles
-                )
-            , Attr.attribute "role" "separator"
-            , Attr.attribute "aria-orientation"
-                (if isHorizontal then "vertical" else "horizontal")
-            , Attr.tabindex 0
-            ]
-            [ Html.div
-                [ Css.css
-                    [ Css.property "width" "4px"
-                    , Css.property "height" "20px"
-                    , Css.property "border-radius" "var(--theme-radius-full)"
-                    , Css.property "background-color" "var(--theme-fg-muted)"
-                    , Css.property "opacity" "0.5"
-                    ]
-                ]
-                []
-            ]
-        , Html.div
-            [ Css.css
-                [ Css.property "flex" "1"
-                , Css.property "overflow" "auto"
-                ]
-            , Attr.attribute "role" "region"
-            ]
-            [ panelB ]
-        ]
+    Ui.Splitter.view (behaviour id config) viewCfg state
 
 
 -- INTERNAL HELPERS

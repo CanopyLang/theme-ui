@@ -210,7 +210,7 @@ themedItem config menuItem status htmlAttrs =
                         "var(--theme-fg)"
 
                 styles =
-                    [ Css.property "padding" (Styles.paddingForSize config.size)
+                    [ Css.batch (Styles.paddingForSize config.size)
                     , Css.property "background-color" bgColor
                     , Css.property "color" fgColor
                     , Css.property "cursor"
@@ -221,7 +221,7 @@ themedItem config menuItem status htmlAttrs =
                         )
                     , Css.property "transition" "var(--theme-transition-fast)"
                     , Css.property "font-family" "var(--theme-font-family)"
-                    , Css.property "font-size" (Styles.fontForSize config.size)
+                    , Styles.fontForSize config.size
                     , Css.property "white-space" "nowrap"
                     ]
             in

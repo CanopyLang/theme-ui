@@ -1,109 +1,143 @@
 module Theme.ColorArea exposing
-    ( Attribute, view
-    , xs, sm, md, lg, xl
-    , disabled
+    ( State, Msg, OutMsg, Config
+    , config, init, update, subscriptions, xValue, yValue, isDragging
+    , Attribute, view
     , htmlAttributes
     )
 
-{-| Themed 2D color area component. Renders a rectangular gradient surface
-where the X axis maps to one color channel and the Y axis maps to another,
-with a draggable thumb for selection. Styling comes from CSS custom
-properties -- no Theme record needed.
+{-| Themed 2D color area over `ColorUi.ColorArea`. `ColorUi` owns the
+state, the `role="slider"` thumb with its ARIA values and arrow keys, the
+pointer dragging (via `subscriptions`) and the two-channel gradient; this
+module adds the themed frame and thumb. The rendered size is
+`Config.areaWidth` x `Config.areaHeight`, which is also the drag scale.
+
+    import ColorUi.Internal.Channel exposing (Channel(..))
+
+    areaConfig =
+        Theme.ColorArea.config "sl" Saturation Lightness model.color
+
+    Theme.ColorArea.init { xValue = 0.5, yValue = 0.5 }
+    Theme.ColorArea.view AreaMsg areaConfig [] model.area
+
+# TEA (delegated to ColorUi.ColorArea)
+@docs State, Msg, OutMsg, Config
+@docs config, init, update, subscriptions, xValue, yValue, isDragging
 
 # View
 @docs Attribute, view
-
-# Size
-@docs xs, sm, md, lg, xl
-
-# State
-@docs disabled
 
 # HTML
 @docs htmlAttributes
 -}
 
+import ColorUi.ColorArea
+import ColorUi.Internal.Channel as Channel
 import Css
 import Html
-import Html.Attributes as Attr
-import Theme.Recipe as Recipe
-import Theme.Styles as Styles
+
+
+-- RE-EXPORTS
+
+
+{-| Opaque area state. See `ColorUi.ColorArea.State`. -}
+type alias State =
+    ColorUi.ColorArea.State
+
+
+{-| Area messages. See `ColorUi.ColorArea.Msg`. -}
+type alias Msg =
+    ColorUi.ColorArea.Msg
+
+
+{-| `PositionChanged { x, y }`. See `ColorUi.ColorArea.OutMsg`. -}
+type alias OutMsg =
+    ColorUi.ColorArea.OutMsg
+
+
+{-| `{ id, xChannel, yChannel, color, disabled, areaWidth, areaHeight }`. -}
+type alias Config =
+    ColorUi.ColorArea.Config
+
+
+{-| A 200x200 enabled area for the given id, channels and color. -}
+config : String -> Channel.Channel -> Channel.Channel -> Channel.Color -> Config
+config id xChannel yChannel color =
+    { id = id
+    , xChannel = xChannel
+    , yChannel = yChannel
+    , color = color
+    , disabled = False
+    , areaWidth = 200
+    , areaHeight = 200
+    }
+
+
+{-| Initialize with x/y channel values. -}
+init : { xValue : Float, yValue : Float } -> State
+init =
+    ColorUi.ColorArea.init
+
+
+{-| Process an area message. -}
+update : Config -> Msg -> State -> ( State, Maybe OutMsg )
+update =
+    ColorUi.ColorArea.update
+
+
+{-| Pointer-drag subscription; needed while dragging. -}
+subscriptions : Config -> (Msg -> msg) -> State -> Sub msg
+subscriptions =
+    ColorUi.ColorArea.subscriptions
+
+
+{-| Current x channel value. -}
+xValue : State -> Float
+xValue =
+    ColorUi.ColorArea.xValue
+
+
+{-| Current y channel value. -}
+yValue : State -> Float
+yValue =
+    ColorUi.ColorArea.yValue
+
+
+{-| Whether the thumb is being dragged. -}
+isDragging : State -> Bool
+isDragging =
+    ColorUi.ColorArea.isDragging
 
 
 -- ATTRIBUTE
 
 
-{-| Opaque attribute for configuring a themed color area. -}
+{-| Opaque attribute for the component's look. -}
 type Attribute msg
-    = Attribute (Config msg -> Config msg)
+    = Attribute (Settings msg -> Settings msg)
 
 
-type alias Config msg =
-    { size : Recipe.Size
-    , isDisabled : Bool
+type alias Settings msg =
+    { radius : String
     , htmlAttrs : List (Html.Attribute msg)
     }
 
 
-defaultConfig : Config msg
-defaultConfig =
-    { size = Recipe.Md
-    , isDisabled = False
+defaultSettings : Settings msg
+defaultSettings =
+    { radius = "var(--theme-radius-md)"
     , htmlAttrs = []
     }
 
 
-applyAttr : Attribute msg -> Config msg -> Config msg
-applyAttr (Attribute f) config =
-    f config
-
-
--- SIZE
-
-
-{-| Extra-small color area. -}
-xs : Attribute msg
-xs =
-    Attribute (\c -> { c | size = Recipe.Xs })
-
-
-{-| Small color area. -}
-sm : Attribute msg
-sm =
-    Attribute (\c -> { c | size = Recipe.Sm })
-
-
-{-| Medium color area. This is the default. -}
-md : Attribute msg
-md =
-    Attribute (\c -> { c | size = Recipe.Md })
-
-
-{-| Large color area. -}
-lg : Attribute msg
-lg =
-    Attribute (\c -> { c | size = Recipe.Lg })
-
-
-{-| Extra-large color area. -}
-xl : Attribute msg
-xl =
-    Attribute (\c -> { c | size = Recipe.Xl })
-
-
--- STATE
-
-
-{-| Mark the color area as disabled. -}
-disabled : Attribute msg
-disabled =
-    Attribute (\c -> { c | isDisabled = True })
+applyAttr : Attribute msg -> Settings msg -> Settings msg
+applyAttr (Attribute f) settings =
+    f settings
 
 
 -- HTML
 
 
-{-| Add raw HTML attributes to the color area container. -}
+{-| Add raw HTML attributes to the wrapper element. -}
 htmlAttributes : List (Html.Attribute msg) -> Attribute msg
 htmlAttributes attrs =
     Attribute (\c -> { c | htmlAttrs = c.htmlAttrs ++ attrs })
@@ -112,140 +146,51 @@ htmlAttributes attrs =
 -- VIEW
 
 
-{-| Render a themed 2D color area. Takes the current hue (0-360),
-the X position (0.0-1.0 for saturation), the Y position (0.0-1.0 for
-brightness), and a list of attributes.
-
-    Theme.ColorArea.view 200 0.8 0.6 []
--}
-view : Int -> Float -> Float -> List (Attribute msg) -> Html.Html msg
-view hue xPos yPos attrs =
+{-| Render the themed color area. -}
+view : (Msg -> msg) -> Config -> List (Attribute msg) -> State -> Html.Html msg
+view toMsg cfg attrs state =
     let
-        config =
-            List.foldl applyAttr defaultConfig attrs
+        settings =
+            List.foldl applyAttr defaultSettings attrs
 
-        areaSize =
-            areaSizeForRecipeSize config.size
+        renderArea a overlay =
+            Html.div
+                (a
+                    ++ [ Css.css
+                            [ Css.property "width" (String.fromFloat cfg.areaWidth ++ "px")
+                            , Css.property "height" (String.fromFloat cfg.areaHeight ++ "px")
+                            , Css.property "border-radius" settings.radius
+                            , Css.property "overflow" "hidden"
+                            , Css.property "cursor" (if cfg.disabled then "not-allowed" else "crosshair")
+                            , Css.property "box-shadow" "inset 0 0 0 1px var(--theme-border)"
+                            ]
+                       ]
+                )
+                [ overlay ]
 
-        borderRadius =
-            Styles.radiusForSize config.size
-
-        hueStr =
-            String.fromInt hue
-
-        xPercent =
-            String.fromFloat (xPos * 100) ++ "%"
-
-        yPercent =
-            String.fromFloat ((1.0 - yPos) * 100) ++ "%"
-
-        thumbSize =
-            thumbSizeForRecipeSize config.size
+        renderThumb a =
+            Html.div (a ++ [ Css.css
+                            [ Css.property "width" "16px"
+                            , Css.property "height" "16px"
+                            , Css.property "border-radius" "var(--theme-radius-full)"
+                            , Css.property "border" "2px solid white"
+                            , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
+                            , Css.property "transform" "translate(-50%, 50%)"
+                            , Css.property "pointer-events" "none"
+                            , Css.property "box-sizing" "border-box"
+                            , Css.focusVisible
+                                [ Css.property "outline" "2px solid var(--theme-ring)"
+                                , Css.property "outline-offset" "2px"
+                                ]
+                            ] ]) []
     in
     Html.div
         ([ Css.css
-            ([ Css.property "position" "relative"
-             , Css.property "width" areaSize
-             , Css.property "height" areaSize
-             , Css.property "border-radius" borderRadius
-             , Css.property "border" "1px solid var(--theme-border)"
-             , Css.property "overflow" "hidden"
-             , Css.property "cursor"
-                (if config.isDisabled then "not-allowed" else "crosshair")
-             , Css.property "user-select" "none"
-             , Css.property "touch-action" "none"
-             , Css.focusVisible
-                [ Css.property "outline" "2px solid var(--theme-ring)"
-                , Css.property "outline-offset" "2px"
-                ]
-             ]
-                ++ Styles.disabledStyle
-            )
-         , Attr.attribute "role" "slider"
-         , Attr.attribute "aria-label" "Color area"
-         , Attr.attribute "aria-valuetext" ("Hue " ++ hueStr ++ ", saturation " ++ String.fromFloat xPos ++ ", brightness " ++ String.fromFloat yPos)
-         , Attr.tabindex 0
+            [ Css.property "position" "relative"
+            , Css.property "display" "inline-block"
+            , Css.property "opacity" (if cfg.disabled then "0.5" else "1")
+            ]
          ]
-            ++ config.htmlAttrs
+            ++ settings.htmlAttrs
         )
-        [ Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "inset" "0"
-                , Css.property "background" ("hsl(" ++ hueStr ++ ", 100%, 50%)")
-                ]
-            ]
-            []
-        , Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "inset" "0"
-                , Css.property "background" "linear-gradient(to right, white, transparent)"
-                ]
-            ]
-            []
-        , Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "inset" "0"
-                , Css.property "background" "linear-gradient(to top, black, transparent)"
-                ]
-            ]
-            []
-        , Html.div
-            [ Css.css
-                [ Css.property "position" "absolute"
-                , Css.property "left" xPercent
-                , Css.property "top" yPercent
-                , Css.property "width" thumbSize
-                , Css.property "height" thumbSize
-                , Css.property "border-radius" "var(--theme-radius-full)"
-                , Css.property "border" "2px solid white"
-                , Css.property "box-shadow" "0 0 0 1px rgba(0,0,0,0.3), var(--theme-shadow-sm)"
-                , Css.property "transform" "translate(-50%, -50%)"
-                , Css.property "pointer-events" "none"
-                ]
-            ]
-            []
-        ]
-
-
--- INTERNAL HELPERS
-
-
-areaSizeForRecipeSize : Recipe.Size -> String
-areaSizeForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            "120px"
-
-        Recipe.Sm ->
-            "160px"
-
-        Recipe.Md ->
-            "200px"
-
-        Recipe.Lg ->
-            "256px"
-
-        Recipe.Xl ->
-            "320px"
-
-
-thumbSizeForRecipeSize : Recipe.Size -> String
-thumbSizeForRecipeSize size =
-    case size of
-        Recipe.Xs ->
-            "12px"
-
-        Recipe.Sm ->
-            "14px"
-
-        Recipe.Md ->
-            "16px"
-
-        Recipe.Lg ->
-            "18px"
-
-        Recipe.Xl ->
-            "20px"
+        [ ColorUi.ColorArea.view cfg { toMsg = toMsg, renderArea = renderArea, renderThumb = renderThumb } state ]

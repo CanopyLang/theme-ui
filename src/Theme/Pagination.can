@@ -146,7 +146,7 @@ themedContainer config htmlAttrs children =
                 , Css.property "align-items" "center"
                 , Css.property "gap" "var(--theme-spacing-xs)"
                 , Css.property "font-family" "var(--theme-font-family)"
-                , Css.property "font-size" (Styles.fontForSize config.size)
+                , Styles.fontForSize config.size
                 ]
             ])
         children
@@ -211,7 +211,7 @@ themedNavButton config status htmlAttrs label =
     Html.button
         (htmlAttrs ++
             [ Css.css
-                [ Css.property "padding" (Styles.paddingForSize config.size)
+                [ Css.batch (Styles.paddingForSize config.size)
                 , Css.property "background" "none"
                 , Css.property "border" "1px solid var(--theme-border)"
                 , Css.property "border-radius" "var(--theme-radius-md)"
